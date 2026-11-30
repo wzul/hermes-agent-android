@@ -196,6 +196,14 @@
             android:text="Generate a key on this phone"
             android:textColor="@color/gold" />
 
+        <Button
+            android:id="@+id/btnShowPub"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Show public key of the key above"
+            android:textColor="@color/gold" />
+
         <TextView
             android:id="@+id/textPubKey"
             android:layout_width="match_parent"

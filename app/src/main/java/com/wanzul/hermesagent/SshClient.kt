@@ -153,7 +153,8 @@ object SshClient {
                         "\n\nThe server refused password authentication. Most hosts disable it " +
                             "(PasswordAuthentication no) — use a private key: Settings → Generate key."
                     msg.contains("Auth fail", ignoreCase = true) ->
-                        "\n\nThe server refused this key. Check it is in ~/.ssh/authorized_keys for ${cfg.user}."
+                        "\n\nThe server refused this key. In Settings tap \"Show public key of the key above\", " +
+                            "then add that line to ~/.ssh/authorized_keys for ${cfg.user} on the server."
                     msg.contains("UnknownHost", ignoreCase = true) ||
                         msg.contains("Connection refused", ignoreCase = true) ||
                         msg.contains("timeout", ignoreCase = true) ->

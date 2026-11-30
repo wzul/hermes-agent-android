@@ -43,6 +43,7 @@ class SetupActivity : AppCompatActivity() {
         showPin(cfg.host, cfg.port)
 
         b.btnGenKey.setOnClickListener { generateKey() }
+        b.btnShowPub.setOnClickListener { showPublicOfPastedKey() }
         b.btnCopyPub.setOnClickListener { copyPubKey() }
 
         b.btnResetHostKey.setOnClickListener {
@@ -124,8 +125,44 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
+    private fun showPublicOfPastedKey() {
+        val priv = b.editKey.text?.toString().orEmpty()
+        if (priv.isBlank()) {
+            b.textStatus.text = "Paste a private key first."
+            return
+        }
+        val pass = b.editPassphrase.text?.toString()?.takeIf { it.isNotBlank() }
+        val derived = runCatching {
+            val jsch = JSch()
+            val kp = KeyPair.load(
+                jsch,
+                priv.toByteArray(Charsets.UTF_8),
+                if (pass != null) pass.toByteArray(Charsets.UTF_8) else null
+            )
+            val blob = kp.publicKeyBlob
+            val type = kp.keyType ?: "ssh-ed25519"
+            val b64 = android.util.Base64.encodeToString(blob, android.util.Base64.NO_WRAP)
+            "${type} $b64 hermes-android@${Build.MODEL}" to
+                PinnedHostKeys.fingerprint(blob)
+        }
+        derived.onSuccess { (pub, fp) ->
+            b.textPubKey.text = "$fp
+
+$pub"
+            b.textPubKey.visibility = View.VISIBLE
+            b.btnCopyPub.visibility = View.VISIBLE
+            b.textStatus.text =
+                "This is the public half of the key above. It must be a line in " +
+                    "~/.ssh/authorized_keys on the server before the connection can succeed."
+        }.onFailure {
+            b.textStatus.text = "Could not read that private key: ${it.message}"
+        }
+    }
+
     private fun copyPubKey() {
         val pub = b.textPubKey.text?.toString().orEmpty()
+            .lines().lastOrNull { it.startsWith("ssh-") || it.startsWith("ecdsa-") }
+            .orEmpty()
         if (pub.isBlank()) return
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("Hermes public key", pub))
