@@ -146,9 +146,7 @@ class SetupActivity : AppCompatActivity() {
                 PinnedHostKeys.fingerprint(blob)
         }
         derived.onSuccess { (pub, fp) ->
-            b.textPubKey.text = "$fp
-
-$pub"
+            b.textPubKey.text = "$fp" + "\n\n" + pub
             b.textPubKey.visibility = View.VISIBLE
             b.btnCopyPub.visibility = View.VISIBLE
             b.textStatus.text =
