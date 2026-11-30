@@ -4,7 +4,9 @@ plugins {
 
 android {
     namespace = "com.wanzul.hermesagent"
-    compileSdk = 36
+    // androidx.core 1.19 requires API 37 to compile; targetSdk stays 36 until the
+    // new runtime behaviours are exercised on a real device.
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.wanzul.hermesagent"
