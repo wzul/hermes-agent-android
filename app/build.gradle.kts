@@ -12,8 +12,8 @@ android {
         applicationId = "com.wanzul.hermesagent"
         minSdk = 37
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.8.0"
+        versionCode = 9
+        versionName = "0.9.0"
     }
 
     buildTypes {
@@ -37,7 +37,13 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
     packaging {
-        resources.excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF")
+        resources.excludes += setOf(
+            "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+            "META-INF/versions/9/module-info.class",
+            "META-INF/versions/**/module-info.class",
+            "META-INF/LICENSE*",
+            "META-INF/NOTICE*"
+        )
     }
 }
 
@@ -53,6 +59,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.github.mwiede:jsch:2.28.8")
+    // JSch's POM declares no dependencies: EdDSA (ssh-ed25519) needs Bouncy Castle
+    // on the classpath, which Android does not ship under org.bouncycastle.
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     // Markwon is archived upstream; 4.6.2 is the last published version.
     implementation("io.noties.markwon:core:4.6.2")
 

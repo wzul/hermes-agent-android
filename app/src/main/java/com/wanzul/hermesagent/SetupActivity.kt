@@ -97,7 +97,10 @@ class SetupActivity : AppCompatActivity() {
             val generated = withContext(Dispatchers.IO) {
                 runCatching {
                     val jsch = JSch()
-                    val kp = KeyPair.genKeyPair(jsch, KeyPair.ED25519)
+                    // EdDSA needs Bouncy Castle at runtime; if a device still cannot
+                    // provide it, an RSA key works everywhere instead of dead-ending.
+                    val kp = runCatching { KeyPair.genKeyPair(jsch, KeyPair.ED25519) }
+                        .getOrElse { KeyPair.genKeyPair(jsch, KeyPair.RSA, 3072) }
                     val priv = ByteArrayOutputStream().use { os ->
                         kp.writePrivateKey(os)
                         os.toString("UTF-8")
