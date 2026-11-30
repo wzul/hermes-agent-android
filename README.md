@@ -97,8 +97,23 @@ echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
 ./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`minSdk 26`, `targetSdk 35`. Dependencies: AppCompat/Material, JSch (mwiede
-fork), Markwon. OkHttp is not used in this version.
+`minSdk 37`, `targetSdk 37`, `compileSdk 37` — **Android 17 and above only**;
+Android 16 and older cannot install the APK. Toolchain: AGP 9.5.3 (built-in
+Kotlin, no `kotlin-android` plugin), Gradle 9.9.3, JDK 21.
+
+| Dependency | Version |
+|---|---|
+| androidx.core:core-ktx | 1.19.1 |
+| androidx.appcompat | 1.8.0 |
+| com.google.android.material | 1.14.0 |
+| androidx.recyclerview | 1.4.0 |
+| androidx.activity | 1.13.0 |
+| androidx.lifecycle | 2.11.1 |
+| androidx.security:security-crypto | 1.1.0 |
+| kotlinx-coroutines-android | 1.11.0 |
+| com.github.mwiede:jsch | 2.28.8 |
+| io.noties.markwon:core | 4.6.2 (archived upstream — last release) |
+| org.robolectric (tests) | 4.18.1 |
 
 ## Using it
 
