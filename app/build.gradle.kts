@@ -4,16 +4,16 @@ plugins {
 
 android {
     namespace = "com.wanzul.hermesagent"
-    // androidx.core 1.19 requires API 37 to compile; targetSdk stays 36 until the
-    // new runtime behaviours are exercised on a real device.
+    // Android 17 (API 37) and above only, by request: 37 is both the compile and
+    // the minimum SDK, so nothing below Android 17 can install the APK.
     compileSdk = 37
 
     defaultConfig {
         applicationId = "com.wanzul.hermesagent"
-        minSdk = 26
-        targetSdk = 36
-        versionCode = 5
-        versionName = "0.5.0"
+        minSdk = 37
+        targetSdk = 37
+        versionCode = 6
+        versionName = "0.6.0"
     }
 
     buildTypes {
