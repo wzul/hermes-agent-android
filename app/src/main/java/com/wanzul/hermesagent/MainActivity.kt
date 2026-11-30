@@ -43,7 +43,7 @@ class MainActivity : AppCompatActivity() {
         askNotificationsIfNeeded()
 
         b.toolbar.setNavigationOnClickListener { b.drawer.openDrawer(GravityCompat.START) }
-        b.toolbar.subtitle = "connecting…"
+        b.modelChip.text = "connecting…"
 
         // SSH turns are non-interactive: Hermes has no human to ask, so approvals never surface here.
         chat = ChatAdapter { _, _ -> }
@@ -133,12 +133,23 @@ class MainActivity : AppCompatActivity() {
                 }
                 launch {
                     AgentController.link.collect { link ->
-                        b.toolbar.subtitle = when (link) {
-                            Link.DISCONNECTED -> "offline"
+                        b.modelChip.text = when (link) {
+                            Link.DISCONNECTED -> "offline · ${AgentController.model.value.ifBlank { "hermes" }}"
                             Link.CONNECTING -> "connecting…"
-                            Link.READY -> agentTitle()
+                            Link.READY -> AgentController.model.value.ifBlank { "hermes" }
                             Link.ERROR -> "connection error"
                         }
+                        b.linkDot.setTextColor(
+                            ContextCompat.getColor(
+                                this@MainActivity,
+                                when (link) {
+                                    Link.READY -> R.color.green
+                                    Link.CONNECTING -> R.color.gold
+                                    Link.ERROR -> R.color.red
+                                    Link.DISCONNECTED -> R.color.muted
+                                }
+                            )
+                        )
                         val failed = link == Link.ERROR
                         b.errorBanner.visibility =
                             if (failed) android.view.View.VISIBLE else android.view.View.GONE
@@ -156,7 +167,11 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 launch {
-                    AgentController.model.collect { b.toolbar.subtitle = agentTitle() }
+                    AgentController.model.collect { model ->
+                        if (AgentController.link.value == Link.READY) {
+                            b.modelChip.text = model.ifBlank { "hermes" }
+                        }
+                    }
                 }
                 launch {
                     AgentController.busy.collect { busy ->
@@ -177,11 +192,6 @@ class MainActivity : AppCompatActivity() {
                 if (chat.itemCount > 0) b.messages.scrollToPosition(chat.itemCount - 1)
             }
         }
-    }
-
-    private fun agentTitle(): String {
-        val model = AgentController.model.value
-        return if (AgentController.link.value == Link.READY) model.ifBlank { "connected" } else "offline"
     }
 
     private fun toast(s: String) = Toast.makeText(this, s.take(220), Toast.LENGTH_LONG).show()

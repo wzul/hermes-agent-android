@@ -49,7 +49,8 @@ class ScreenshotTest {
         val app = ApplicationProvider.getApplicationContext<App>()
         val ctx = ContextThemeWrapper(app, R.style.Theme_Hermes)
         val b = ActivityMainBinding.inflate(LayoutInflater.from(ctx))
-        b.toolbar.subtitle = "hermes-agent · v0.22.5"
+        b.modelChip.text = "hermes-agent · v0.22.5"
+        b.linkDot.setTextColor(android.graphics.Color.parseColor("#4CAF50"))
         b.emptyState.visibility = View.GONE
 
         val adapter = ChatAdapter { _, _ -> }
