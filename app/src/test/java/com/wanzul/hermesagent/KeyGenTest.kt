@@ -19,7 +19,7 @@ class KeyGenTest {
         val kp = if (bits > 0) KeyPair.genKeyPair(jsch, type, bits)
         else KeyPair.genKeyPair(jsch, type)
         val priv = ByteArrayOutputStream().use { out ->
-            kp.writePrivateKey(out)
+            kp.writeOpenSSHv1PrivateKey(out, null)
             out.toString("UTF-8")
         }
         val pub = ByteArrayOutputStream().use { out ->
@@ -33,7 +33,7 @@ class KeyGenTest {
     fun ed25519KeypairIsUsable() {
         val (priv, pub) = generate(KeyPair.ED25519)
         assertTrue("unexpected public key line: $pub", pub.startsWith("ssh-ed25519 "))
-        assertTrue(priv.contains("PRIVATE KEY"))
+        assertTrue(priv.contains("OPENSSH PRIVATE KEY"))
 
         // The app re-reads the pasted key to show its public half and to sign in.
         val reloaded = KeyPair.load(JSch(), priv.toByteArray(Charsets.UTF_8), null)

@@ -101,8 +101,10 @@ class SetupActivity : AppCompatActivity() {
                     // provide it, an RSA key works everywhere instead of dead-ending.
                     val kp = runCatching { KeyPair.genKeyPair(jsch, KeyPair.ED25519) }
                         .getOrElse { KeyPair.genKeyPair(jsch, KeyPair.RSA, 3072) }
+                    // PEM writePrivateKey() throws UnsupportedOperationException for
+                    // EdDSA; the OpenSSH v1 form is the one ssh-keygen itself writes.
                     val priv = ByteArrayOutputStream().use { os ->
-                        kp.writePrivateKey(os)
+                        kp.writeOpenSSHv1PrivateKey(os, null)
                         os.toString("UTF-8")
                     }
                     val pub = ByteArrayOutputStream().use { os ->
