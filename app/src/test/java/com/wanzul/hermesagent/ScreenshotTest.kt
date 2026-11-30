@@ -25,7 +25,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+@Config(sdk = [37], qualifiers = "w411dp-h891dp-xhdpi")
 class ScreenshotTest {
 
     private fun render(view: View, name: String) {
