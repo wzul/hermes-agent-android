@@ -1,11 +1,15 @@
 package com.wanzul.hermesagent
 
 import android.util.Base64
+import com.jcraft.jsch.ChannelExec
 import com.jcraft.jsch.HostKey
 import com.jcraft.jsch.HostKeyRepository
 import com.jcraft.jsch.JSch
 import com.jcraft.jsch.Session
 import com.jcraft.jsch.UserInfo
+import java.io.BufferedReader
+import java.io.ByteArrayInputStream
+import java.io.InputStreamReader
 import java.security.MessageDigest
 
 /**
@@ -40,8 +44,6 @@ class PinnedHostKeys(private val pinned: String?) : HostKeyRepository {
         hostkey ?: return
         type = hostkey.type ?: ""
         if (observed.isBlank()) {
-            // HostKey.key is the base64 wire blob; hashing the decoded bytes is the
-            // same value OpenSSH prints as SHA256:…
             runCatching { observed = fingerprint(Base64.decode(hostkey.key, Base64.DEFAULT)) }
         }
     }
@@ -61,13 +63,14 @@ class PinnedHostKeys(private val pinned: String?) : HostKeyRepository {
     }
 }
 
-object SshTunnel {
+/**
+ * One SSH connection, used purely as a transport: every Hermes operation is a
+ * remote command whose stdout we stream back. No port forwarding, no extra
+ * listener on either side — sshd is the only door and the only credential.
+ */
+object SshClient {
 
     private var session: Session? = null
-
-    @Volatile
-    var localPort: Int = 0
-        private set
 
     @Volatile
     var fingerprint: String = ""
@@ -79,6 +82,9 @@ object SshTunnel {
 
     var justPinned: Boolean = false
         private set
+
+    @Volatile
+    private var active: ChannelExec? = null
 
     data class Outcome(val ok: Boolean, val message: String)
 
@@ -121,28 +127,14 @@ object SshTunnel {
             s.serverAliveCountMax = 3
             s.connect(15_000)
 
-            var port = -1
-            val candidates = listOf(0, cfg.apiPort, 18642, 18643, 18644, 18645)
-            for (candidate in candidates) {
-                try {
-                    port = s.setPortForwardingL("127.0.0.1", candidate, "127.0.0.1", cfg.apiPort)
-                    break
-                } catch (ignored: Exception) {
-                    // port busy on the phone — try the next candidate
-                }
-            }
-            if (port <= 0) {
-                s.disconnect()
-                return Outcome(false, "Could not bind a loopback port for the tunnel")
-            }
-
             session = s
-            localPort = port
             fingerprint = pinnedRepo.observed
             keyType = s.hostKey?.type ?: pinnedRepo.type
             justPinned = pinnedRepo.pinnedNow
-            if (pinnedRepo.pinnedNow && fingerprint.isNotBlank()) Prefs.setHostPin(cfg.host, cfg.port, fingerprint)
-            Outcome(true, "SSH up, 127.0.0.1:$port -> 127.0.0.1:${cfg.apiPort}")
+            if (pinnedRepo.pinnedNow && fingerprint.isNotBlank()) {
+                Prefs.setHostPin(cfg.host, cfg.port, fingerprint)
+            }
+            Outcome(true, "SSH connected as ${cfg.user}@${cfg.host}")
         } catch (e: Exception) {
             disconnect()
             val msg = e.message ?: e.javaClass.simpleName
@@ -150,7 +142,9 @@ object SshTunnel {
                 val seen = repo?.observed?.takeIf { it.isNotBlank() } ?: "unknown"
                 Outcome(
                     false,
-                    "HOST KEY CHANGED — refusing the connection.\nPinned: ${Prefs.hostPinFor(cfg.host, cfg.port)}\nServer offered: $seen\n" +
+                    "HOST KEY CHANGED — refusing the connection.\n" +
+                        "Pinned: ${Prefs.hostPinFor(cfg.host, cfg.port)}\n" +
+                        "Server offered: $seen\n" +
                         "Use 'Reset pinned host key' in Settings only if you know why it changed."
                 )
             } else {
@@ -161,11 +155,84 @@ object SshTunnel {
 
     @Synchronized
     fun disconnect() {
+        cancelActive()
         try {
             session?.disconnect()
         } catch (ignored: Throwable) {
         }
         session = null
-        localPort = 0
     }
+
+    /** Stops the running remote command; sshd then HUP's the process group. */
+    fun cancelActive() {
+        try {
+            active?.disconnect()
+        } catch (ignored: Throwable) {
+        }
+        active = null
+    }
+
+    /**
+     * Runs [command] and streams stdout line by line. [stdin] is fed then closed
+     * (used for `--query-file -`, so a prompt never touches shell quoting).
+     * Blocking — call from an IO dispatcher.
+     */
+    fun exec(
+        command: String,
+        stdin: String? = null,
+        onOut: (String) -> Unit,
+        onErr: (String) -> Unit = {}
+    ): Int {
+        val s = session ?: throw IllegalStateException("SSH is not connected")
+        if (!s.isConnected) throw IllegalStateException("SSH session dropped")
+
+        val ch = s.openChannel("exec") as ChannelExec
+        ch.setCommand(command)
+        ch.setPty(false)
+        if (stdin != null) {
+            ch.setInputStream(ByteArrayInputStream(stdin.toByteArray(Charsets.UTF_8)))
+        }
+        val errStream = ch.errStream
+        val outStream = ch.inputStream
+        active = ch
+        ch.connect(15_000)
+
+        val errThread = Thread {
+            runCatching {
+                BufferedReader(InputStreamReader(errStream, Charsets.UTF_8)).use { r ->
+                    r.forEachLine { line -> if (line.isNotBlank()) onErr(line) }
+                }
+            }
+        }.apply { isDaemon = true; start() }
+
+        try {
+            BufferedReader(InputStreamReader(outStream, Charsets.UTF_8)).use { r ->
+                r.forEachLine { line -> onOut(line) }
+            }
+            errThread.join(2_000)
+            // JSch reports exit-status asynchronously: poll briefly after EOF instead of
+            // reading -1 and mistaking a failed turn for a successful one.
+            var code = ch.exitStatus
+            val deadline = System.currentTimeMillis() + 3_000
+            while (code < 0 && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50)
+                code = ch.exitStatus
+            }
+            return code
+        } finally {
+            runCatching { ch.disconnect() }
+            if (active === ch) active = null
+        }
+    }
+
+    /** Same as [exec] but collects everything; for short control commands. */
+    fun capture(command: String, stdin: String? = null): Triple<Int, String, String> {
+        val out = StringBuilder()
+        val err = StringBuilder()
+        val code = exec(command, stdin, onOut = { out.appendLine(it) }, onErr = { err.appendLine(it) })
+        return Triple(code, out.toString(), err.toString())
+    }
+
+    /** POSIX-quotes a value for a remote shell. */
+    fun q(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 }

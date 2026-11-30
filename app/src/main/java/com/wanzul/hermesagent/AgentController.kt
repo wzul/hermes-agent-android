@@ -11,9 +11,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Holds the conversation state and the single live SSH-backed API client.
- * Lives at application scope so a rotation (or a trip to the background) never
- * kills a running turn.
+ * Conversation state plus the SSH transport.
+ *
+ * Every turn is one remote command: `hermes chat --format stream-json --oneshot
+ * --query-file -`, whose stdout is newline-delimited JSON events. Sessions,
+ * history and the binary path all come from the CLI too — nothing on the host
+ * has to be configured or exposed for the app to work.
  */
 object AgentController {
 
@@ -39,16 +42,13 @@ object AgentController {
     val model: StateFlow<String> = _model
 
     @Volatile
-    var api: AgentApi? = null
-        private set
-
-    @Volatile
     var sessionId: String? = null
         private set
 
     private var nextKey = 1L
     private var assistantKey: Long? = null
     private val runningTools = LinkedHashMap<String, Long>()
+    private val stderrTail = ArrayDeque<String>()
 
     // ---------------------------------------------------------------- connect
 
@@ -63,72 +63,105 @@ object AgentController {
         _link.value = Link.CONNECTING
         _detail.value = "ssh ${cfg.user}@${cfg.host}:${cfg.port}…"
         scope.launch {
-            val outcome = SshTunnel.connect(cfg)
+            val outcome = SshClient.connect(cfg)
             if (!outcome.ok) {
                 _link.value = Link.ERROR
                 _detail.value = outcome.message
                 onResult?.invoke(false, outcome.message)
                 return@launch
             }
-            val client = AgentApi("http://127.0.0.1:${SshTunnel.localPort}", cfg.apiKey)
             try {
-                client.health()
-                val models = runCatching { client.models() }.getOrDefault(emptyList())
-                api = client
-                _model.value = models.firstOrNull() ?: "hermes-agent"
+                val bin = resolveBinary(cfg)
+                if (bin.isBlank()) {
+                    _link.value = Link.ERROR
+                    _detail.value = "SSH works, but no 'hermes' on PATH for ${cfg.user}@${cfg.host}.\n" +
+                        "Install Hermes on that account, or set the binary path in Settings."
+                    onResult?.invoke(false, _detail.value)
+                    return@launch
+                }
+                if (bin != cfg.hermesBin) Prefs.config = cfg.copy(hermesBin = bin)
+                val (code, out, _) = SshClient.capture("${SshClient.q(bin)} --version")
+                _model.value = out.trim().lines().lastOrNull { it.isNotBlank() }?.take(60)
+                    ?: if (code == 0) "hermes" else ""
                 _link.value = Link.READY
                 _detail.value = buildString {
                     append("${cfg.user}@${cfg.host}:${cfg.port}\n")
-                    append("tunnel 127.0.0.1:${SshTunnel.localPort} → :${cfg.apiPort}\n")
-                    append("host key ${SshTunnel.fingerprint.ifBlank { "unknown" }}")
-                    if (SshTunnel.justPinned) append("\n(pinned on this connect — verify it)")
+                    append("bin $bin\n")
+                    append("host key ${SshClient.fingerprint.ifBlank { "unknown" }}")
+                    if (SshClient.justPinned) append("\n(pinned on this connect — verify it)")
                 }
                 onResult?.invoke(true, "Connected")
                 loadSessions()
                 resumeLast()
             } catch (e: Exception) {
-                SshTunnel.disconnect()
-                api = null
                 _link.value = Link.ERROR
-                val msg = "SSH works, API did not answer: ${e.message}\n" +
-                    "Is platforms.api_server enabled on the host and bound to 127.0.0.1:${cfg.apiPort}?"
-                _detail.value = msg
-                onResult?.invoke(false, msg)
+                _detail.value = e.message ?: "connect failed"
+                onResult?.invoke(false, _detail.value)
             }
         }
     }
 
     fun disconnect() {
-        api = null
-        SshTunnel.disconnect()
+        SshClient.disconnect()
         _link.value = Link.DISCONNECTED
         _detail.value = "disconnected"
+    }
+
+    private fun resolveBinary(cfg: ConnConfig): String {
+        val hint = cfg.hermesBin.trim().ifBlank { "hermes" }
+        // Absolute path already configured and present?
+        if (hint.startsWith("/")) {
+            val (code, _, _) = SshClient.capture("test -x ${SshClient.q(hint)}")
+            if (code == 0) return hint
+        }
+        val (code, out, _) = SshClient.capture(
+            "sh -lc 'command -v hermes 2>/dev/null || command -v hermes-agent 2>/dev/null'"
+        )
+        val found = out.trim().lines().firstOrNull { it.startsWith("/") }
+        if (code == 0 && !found.isNullOrBlank()) return found
+        // Last resort: the configured value, so the error message names it.
+        return if (hint.startsWith("/")) hint else ""
+    }
+
+    private fun cmd(cfg: ConnConfig, sub: String): String {
+        val bin = cfg.hermesBin.ifBlank { "hermes" }
+        return "${SshClient.q(bin)} $sub"
     }
 
     // ---------------------------------------------------------------- sessions
 
     fun loadSessions() {
-        val client = api ?: return
+        val cfg = Prefs.config
         scope.launch {
-            runCatching { client.sessions() }
-                .onSuccess { _sessions.value = it }
+            runCatching {
+                val (code, out, err) = SshClient.capture(cmd(cfg, "sessions list --limit 40"))
+                if (code != 0) throw IllegalStateException(err.take(300).ifBlank { "exit $code" })
+                parseSessionList(out)
+            }.onSuccess { _sessions.value = it }
         }
+    }
+
+    private fun parseSessionList(text: String): List<SessionInfo> {
+        val out = ArrayList<SessionInfo>()
+        for (raw in text.lines()) {
+            val line = raw.trimEnd()
+            if (line.isBlank()) continue
+            if (line.startsWith("Title")) continue
+            if (line.startsWith("─") || line.startsWith("—") || line.startsWith("-")) continue
+            if (line.contains("more not shown")) continue
+            val parts = line.trim().split(Regex("\\s{2,}")).filter { it.isNotBlank() }
+            val id = line.trim().split(Regex("\\s+")).lastOrNull() ?: continue
+            if (id.length < 6 || id.contains(" ")) continue
+            val title = parts.firstOrNull()?.trim().orEmpty().ifBlank { id }
+            val whenText = parts.getOrNull(2)?.trim().orEmpty()
+            out.add(SessionInfo(id, title, whenText, 0.0))
+        }
+        return out
     }
 
     private fun resumeLast() {
         val last = Prefs.lastSessionId ?: return
-        val client = api ?: return
-        scope.launch {
-            runCatching { client.history(last) }
-                .onSuccess { rows ->
-                    synchronized(lock) {
-                        sessionId = last
-                        nextKey = 1L
-                        val mapped = rows.map { it.copy(key = nextKey++) }
-                        _messages.value = mapped
-                    }
-                }
-        }
+        openSession(last, quiet = true)
     }
 
     fun newSession() {
@@ -141,59 +174,102 @@ object AgentController {
         }
     }
 
-    fun openSession(id: String) {
-        val client = api ?: return
+    fun openSession(id: String, quiet: Boolean = false) {
         sessionId = id
         Prefs.lastSessionId = id
+        val cfg = Prefs.config
         scope.launch {
-            runCatching { client.history(id) }
-                .onSuccess { rows ->
-                    synchronized(lock) {
-                        nextKey = 1L
-                        assistantKey = null
-                        runningTools.clear()
-                        _messages.value = rows.map { it.copy(key = nextKey++) }
-                    }
+            if (!quiet) note("loading history…")
+            runCatching {
+                val (code, out, err) = SshClient.capture(
+                    cmd(cfg, "sessions export --session-id ${SshClient.q(id)} --format jsonl -")
+                )
+                if (code != 0) throw IllegalStateException(err.take(300).ifBlank { "exit $code" })
+                parseHistory(out)
+            }.onSuccess { rows ->
+                synchronized(lock) {
+                    nextKey = 1L
+                    assistantKey = null
+                    runningTools.clear()
+                    _messages.value = rows.map { it.copy(key = nextKey++) }
                 }
-                .onFailure { note("Could not load history: ${it.message}") }
+            }.onFailure { if (!quiet) note("Could not load history: ${it.message}") }
         }
+    }
+
+    private fun parseHistory(payload: String): List<UiMsg> {
+        val line = payload.lineSequence().firstOrNull { it.trimStart().startsWith("{") } ?: return emptyList()
+        if (line.length > 40_000_000) return emptyList()
+        val root = runCatching { JSONObject(line) }.getOrNull() ?: return emptyList()
+        val arr: JSONArray = root.optJSONArray("messages") ?: return emptyList()
+        val rows = ArrayList<UiMsg>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val role = o.optString("role")
+            val text = o.optString("content")
+            if (text.isBlank()) continue
+            when (role) {
+                "user" -> rows.add(UiMsg(0, MsgKind.USER, text = text))
+                "assistant" -> rows.add(UiMsg(0, MsgKind.AGENT, text = text))
+            }
+        }
+        return rows.takeLast(60)
     }
 
     // ------------------------------------------------------------------- turns
 
     fun send(text: String) {
-        val client = api ?: run {
+        if (_link.value != Link.READY) {
             note("Not connected.")
             return
         }
         val body = text.trim()
         if (body.isEmpty() || _busy.value) return
+        val cfg = Prefs.config
 
         synchronized(lock) {
             val list = _messages.value.toMutableList()
             list.add(UiMsg(nextKey++, MsgKind.USER, text = body))
             _messages.value = list
             assistantKey = null
+            runningTools.clear()
+            stderrTail.clear()
         }
         _busy.value = true
 
+        var args = "chat --format stream-json --oneshot --query-file -"
+        sessionId?.let { args += " --resume ${SshClient.q(it)}" }
+        if (cfg.workdir.isNotBlank()) args += " --in ${SshClient.q(cfg.workdir)}"
+        val command = cmd(cfg, args)
+
         scope.launch {
+            var exit = -1
             try {
-                val sid = sessionId ?: client.createSession().let {
-                    sessionId = it.id
-                    Prefs.lastSessionId = it.id
-                    loadSessions()
-                    it.id
-                }
-                client.streamChat(sid, body) { event, payload -> handle(event, payload) }
+                exit = SshClient.exec(
+                    command,
+                    stdin = body,
+                    onOut = { line -> if (line.isNotBlank()) handleLine(line) },
+                    onErr = { line ->
+                        synchronized(lock) {
+                            stderrTail.addLast(line)
+                            while (stderrTail.size > 8) stderrTail.removeFirst()
+                        }
+                    }
+                )
             } catch (e: Exception) {
-                val interrupted = e is java.io.IOException && e.message?.contains("Canceled", true) == true
-                if (!interrupted) note("error: ${e.message}")
+                note("ssh error: ${e.message}")
             } finally {
                 synchronized(lock) {
                     assistantKey?.let { k -> update(k) { it.copy(streaming = false) } }
                     assistantKey = null
                     runningTools.clear()
+                }
+                if (exit != 0 && exit != -1) {
+                    val tail = synchronized(lock) { stderrTail.toList() }
+                        .filter { !it.startsWith("Session:") && !it.startsWith("session_id:") }
+                        .takeLast(3)
+                        .joinToString("\n")
+                    note("hermes exited $exit" + if (tail.isBlank()) "" else "\n$tail")
                 }
                 _busy.value = false
                 loadSessions()
@@ -202,56 +278,43 @@ object AgentController {
     }
 
     fun stop() {
-        api?.cancelStream()
-    }
-
-    fun approve(msg: UiMsg, choice: String) {
-        val client = api ?: return
-        scope.launch {
-            runCatching { client.approve(msg.runId, choice, msg.requestId) }
-                .onFailure { note("Approval failed: ${it.message}") }
-            synchronized(lock) {
-                _messages.value = _messages.value.map {
-                    if (it.key == msg.key) it.copy(state = 1, choices = emptyList()) else it
-                }
-            }
-        }
+        SshClient.cancelActive()
     }
 
     // ------------------------------------------------------------- event intake
 
-    private fun handle(event: String, payload: JSONObject) {
-        when (event) {
-            "run.started" -> {
-                payload.optJSONObject("runtime")?.optString("model")
-                    ?.takeIf { it.isNotBlank() }?.let { _model.value = it }
+    private fun handleLine(line: String) {
+        val obj = runCatching { JSONObject(line) }.getOrNull() ?: return
+        when (obj.optString("type")) {
+            "system" -> {
+                obj.optString("model").takeIf { it.isNotBlank() }?.let { _model.value = it }
+                obj.optString("session_id").takeIf { it.isNotBlank() }?.let { adoptSession(it) }
             }
-            "assistant.delta" -> appendDelta(payload.optString("delta"))
-            "assistant.commentary" -> payload.optString("text").takeIf { it.isNotBlank() }?.let { note(it) }
-            "tool.started" -> addTool(payload)
-            "tool.completed", "tool.failed", "tool.error" -> finishTool(payload, event != "tool.completed")
-            "approval.request" -> addApproval(payload)
-            "assistant.completed" -> {
-                val content = payload.optString("content")
+            "text" -> appendDelta(obj.optString("text"))
+            "tool_use" -> addTool(obj)
+            "tool_result" -> finishTool(obj)
+            "result" -> {
+                obj.optString("session_id").takeIf { it.isNotBlank() }?.let { adoptSession(it) }
+                val finalText = obj.optString("text")
                 synchronized(lock) {
                     val key = assistantKey
                     assistantKey = null
-                    if (key != null) update(key) { it.copy(text = content, streaming = false) }
-                    else if (content.isNotBlank()) {
+                    if (key != null) update(key) { it.copy(text = finalText, streaming = false) }
+                    else if (finalText.isBlank()) {
+                        update(0) { it }
+                    } else {
                         val list = _messages.value.toMutableList()
-                        list.add(UiMsg(nextKey++, MsgKind.AGENT, text = content))
+                        list.add(UiMsg(nextKey++, MsgKind.AGENT, text = finalText))
                         _messages.value = list
                     }
                 }
             }
-            "error" -> note("error: " + payload.optString("message").take(600))
-            "done" -> Unit
-            else -> if (event.startsWith("run.") && event != "run.started") {
-                val reason = payload.optString("message").ifBlank { event.removePrefix("run.") }
-                if (event == "run.failed") note("run failed: $reason")
-                if (event == "run.cancelled") note("run cancelled")
-            }
         }
+    }
+
+    private fun adoptSession(id: String) {
+        sessionId = id
+        Prefs.lastSessionId = id
     }
 
     private fun appendDelta(delta: String) {
@@ -271,10 +334,8 @@ object AgentController {
     }
 
     private fun addTool(payload: JSONObject) {
-        val name = payload.optString("tool_name").ifBlank { "tool" }
-        val preview = payload.optString("preview").ifBlank {
-            payload.opt("args")?.toString()?.take(120).orEmpty()
-        }
+        val name = payload.optString("name").ifBlank { "tool" }
+        val preview = payload.opt("input")?.toString()?.take(140).orEmpty()
         synchronized(lock) {
             val key = nextKey++
             runningTools[name] = key
@@ -284,37 +345,17 @@ object AgentController {
         }
     }
 
-    private fun finishTool(payload: JSONObject, failed: Boolean) {
-        val name = payload.optString("tool_name")
+    private fun finishTool(payload: JSONObject) {
+        val name = payload.optString("name")
+        val failed = payload.optBoolean("is_error", false)
+        val output = payload.optString("output").replace("\n", " ").take(160)
         synchronized(lock) {
             val key = runningTools.remove(name)
                 ?: _messages.value.lastOrNull { it.kind == MsgKind.TOOL && it.state == 0 }?.key
                 ?: return
-            val preview = payload.optString("preview")
             update(key) {
-                it.copy(state = if (failed) 2 else 1, preview = preview.ifBlank { it.preview })
+                it.copy(state = if (failed) 2 else 1, preview = output.ifBlank { it.preview })
             }
-        }
-    }
-
-    private fun addApproval(payload: JSONObject) {
-        val runId = payload.optString("run_id")
-        val requestId = payload.optString("request_id")
-        val cmd = payload.optString("command").ifBlank {
-            payload.optString("description").ifBlank { "The agent needs approval to continue." }
-        }
-        val choices = payload.optJSONArray("choices")?.let { arr: JSONArray ->
-            (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
-        } ?: listOf("once", "deny")
-        synchronized(lock) {
-            val list = _messages.value.toMutableList()
-            list.add(
-                UiMsg(
-                    nextKey++, MsgKind.APPROVAL,
-                    text = cmd, runId = runId, requestId = requestId, choices = choices
-                )
-            )
-            _messages.value = list
         }
     }
 
@@ -331,24 +372,31 @@ object AgentController {
         _messages.value = _messages.value.map { if (it.key == key) f(it) else it }
     }
 
+    // ------------------------------------------------------------------- probe
+
     suspend fun probe(cfg: ConnConfig): Pair<Boolean, String> = withContext(Dispatchers.IO) {
-        val outcome = SshTunnel.connect(cfg)
+        val outcome = SshClient.connect(cfg)
         if (!outcome.ok) return@withContext false to outcome.message
         try {
-            val client = AgentApi("http://127.0.0.1:${SshTunnel.localPort}", cfg.apiKey)
-            val health = client.health()
-            val models = runCatching { client.models() }.getOrDefault(emptyList())
-            val fp = SshTunnel.fingerprint
+            val bin = resolveBinary(cfg)
+            if (bin.isBlank()) {
+                return@withContext false to "SSH OK, but 'hermes' is not on PATH for this user."
+            }
+            val (vc, version, _) = SshClient.capture("${SshClient.q(bin)} --version")
+            val (sc, listOut, listErr) =
+                SshClient.capture("${SshClient.q(bin)} sessions list --limit 3")
             true to buildString {
                 append("SSH OK\n")
-                append("host key $fp\n")
-                append("health ${health.optString("status", "ok")}\n")
-                append("models ${models.joinToString(", ").ifBlank { "(none listed)" }}")
+                append("host key ${SshClient.fingerprint}\n")
+                append("bin $bin\n")
+                append("version ${version.trim().lines().lastOrNull() ?: "exit $vc"}\n")
+                append(
+                    if (sc == 0) "sessions: ${listOut.lines().count { it.isNotBlank() } - 2} visible"
+                    else "sessions failed: ${listErr.take(120).ifBlank { "exit $sc" }}"
+                )
             }
-        } catch (e: Exception) {
-            false to "SSH OK, API failed: ${e.message}"
         } finally {
-            SshTunnel.disconnect()
+            SshClient.disconnect()
         }
     }
 }

@@ -1,106 +1,117 @@
-# Hermes Agent — native Android client
+# Hermes Agent — native Android client over SSH
 
-A native Android app (Kotlin, no WebView) that talks to a self-hosted
-[Hermes Agent](https://github.com/NousResearch/hermes-agent) over **one SSH
-connection**. The app opens a loopback port forward to the gateway's
-`api_server` and speaks its documented HTTP/SSE API on top of it.
+A native Android app (Kotlin, no WebView) that drives a self-hosted
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) **purely over SSH**.
 
 ```
-phone                                   agent host
-┌─────────────────────────┐   SSH :22   ┌──────────────────────┐
-│ RecyclerView chat UI    │────────────▶│ sshd                 │
-│  ↕ OkHttp + SSE         │             │   ↕ 127.0.0.1:8642   │
-│ 127.0.0.1:<local port>  │◀────────────│ api_server (Hermes)  │
-└─────────────────────────┘  forwarded  └──────────────────────┘
+phone                                  your server
+┌──────────────────────┐    SSH :22   ┌───────────────────────────────┐
+│ native chat UI       │─────────────▶│ sshd                          │
+│  one exec per turn   │              │   hermes chat --format        │
+│  reads JSONL events  │◀─────────────│     stream-json --oneshot     │
+└──────────────────────┘   stdout     └───────────────────────────────┘
 ```
 
-Nothing new is exposed to the internet: `api_server` stays bound to
-`127.0.0.1` on the host, and the only door is SSH, which you already run.
+Nothing is enabled or exposed on the host: no `api_server`, no port forward,
+no dashboard. If you can `ssh` in and run `hermes`, the app works.
 
 ## Why not "compile Hermes into an APK"
 
-Hermes is a Python agent with a tool runtime (shell, files, MCP, browser).
-There is no Android-native build of it — the Termux package is the closest
-thing and it does not run today. Shipping the *agent* to the phone would also
-mean the phone needs the model keys, the skills, the memory, and a way to reach
-your servers. This app instead keeps the agent where the work is and makes the
-phone a fast, native terminal for it.
+Hermes is a Python agent with a full tool runtime (shell, files, MCP, browser).
+There is no Android-native build of it, and the Termux package does not run
+today. Shipping the *agent* to the phone would also put your model keys,
+skills and memory on the device. This app keeps the agent on the server and
+uses the phone as a fast native terminal.
 
-## Requirements on the host
+## How a turn works
 
-`api_server` must be enabled and bound to loopback. In `$HERMES_HOME/.env`:
+| Step | Command |
+|---|---|
+| resolve binary | `sh -lc 'command -v hermes \|\| command -v hermes-agent'` |
+| one turn | `hermes chat --format stream-json --oneshot --query-file -` (+ `--resume <id>`, `--in <dir>`) |
+| session list | `hermes sessions list --limit 40` |
+| history | `hermes sessions export --session-id <id> --format jsonl -` |
 
-```env
-API_SERVER_ENABLED=true
-API_SERVER_KEY=<at least 16 chars>
-API_SERVER_HOST=127.0.0.1
-API_SERVER_PORT=8642
+The prompt is written to the command's **stdin**, never interpolated into the
+shell, so quotes, `$(…)` and backticks in a message stay literal.
+
+Events on stdout (one JSON object per line):
+
+```json
+{"type":"system","subtype":"init","model":""}
+{"type":"text","text":"P"}
+{"type":"tool_use","name":"terminal","input":{"command":"…"}}
+{"type":"tool_result","name":"terminal","output":"…","is_error":false}
+{"type":"result","session_id":"local-…","exit_code":0,"text":"…","tokens":{…}}
 ```
 
-Restart the gateway afterwards (config changes are inert until it restarts).
-Verify on the host:
+The app renders `text` deltas as a streaming bubble, `tool_use`/`tool_result`
+as tool cards, and takes the session id from `system`/`result` so the next
+message resumes the same conversation.
 
-```bash
-curl -s -H "Authorization: Bearer $API_SERVER_KEY" http://127.0.0.1:8642/health
-```
+## Security properties (read this)
 
-If `ss -ltnp | grep 8642` shows nothing, the app will connect over SSH and
-then report `API did not answer` — that is this step missing, not a broken app.
+- **Credentials** — SSH password or private key in `EncryptedSharedPreferences`
+  (AES256-GCM, Android Keystore). Never logged, never written to a file.
+- **Host key pinning (TOFU, per `host:port`)** — enforced inside JSch's
+  `HostKeyRepository` during key exchange, so a swapped server key is refused
+  *before* the password is sent. `StrictHostKeyChecking` must be `yes` once a
+  pin exists: with `no`, JSch accepts a changed key even when the repository
+  says `CHANGED` (verified — see below).
+- **Dangerous commands run WITHOUT prompting in this mode.** A one-shot SSH
+  turn is a non-interactive, non-gateway context, and Hermes' approval gate
+  auto-approves there by design (`tools/approval.py`, `_run_approval_gate`:
+  no CLI / gateway / ask bridge → auto-approve, logged as
+  "AUTO-APPROVED dangerous command in non-interactive non-gateway context").
+  The app cannot offer the inline approval card the HTTP API has. If you need
+  approvals, that is the `api_server` transport, not SSH.
+- Only `INTERNET` (plus notification/FGS) permissions. No analytics, no
+  Firebase.
 
 ## Build
 
 ```bash
-# JDK 17 + Android SDK 35
+# JDK 17, Android SDK 35
 echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-gradle assembleDebug          # or ./gradlew once a wrapper is generated
+./gradlew assembleDebug
 # app/build/outputs/apk/debug/app-debug.apk
 ```
 
 `minSdk 26`, `targetSdk 35`. Dependencies: AppCompat/Material, JSch (mwiede
-fork), OkHttp, Markwon. No Firebase, no analytics, no network permission beyond
-`INTERNET`.
+fork), Markwon. OkHttp is not used in this version.
 
 ## Using it
 
-1. **Settings**: host, SSH port, user, password *or* private key (+ passphrase),
-   the API port (`8642`) and the API key from `$HERMES_HOME/.env`.
-2. **Test** — proves SSH, the host key, the tunnel and the API in one go.
-3. **Save & connect** — the app pins the host key on first contact and shows the
-   SHA-256 fingerprint. Every later connection must present the same key.
-4. Chat. Sessions live in the drawer; `New chat` starts a fresh one. While a turn
-   runs, a foreground notification keeps the SSE stream (and the run) alive when
-   you leave the app.
-
-Dangerous-command approvals arrive as an inline card with the agent's own
-choices (`once`, `session`, `always`, `deny`).
-
-## Security notes
-
-- **Credentials** live in `EncryptedSharedPreferences` (AES256-GCM, Android
-  Keystore). Nothing is written to logs or files.
-- **Host key pinning (TOFU, per `host:port`)**, enforced inside JSch's
-  `HostKeyRepository` during key exchange — so a swapped key refuses the
-  connection *before* the password is sent. Reset per endpoint in Settings if
-  you rebuild the server deliberately.
-- **Cleartext HTTP is allowed only for `127.0.0.1`** via `network_security_config`.
-- The API key travels inside the SSH tunnel, never over a public socket.
+1. Settings: host, SSH port, user, password *or* private key (+ passphrase),
+   optional working dir.
+2. **Test** — connects, resolves `hermes`, prints its version, lists sessions.
+3. **Save & connect** — pins the host key on first contact and shows the
+   SHA-256 fingerprint; later connections must present the same key
+   (reset per endpoint in Settings if you rebuilt the server deliberately).
+4. Chat. The drawer lists real `hermes sessions list` entries; opening one
+   exports its transcript and resumes it on the next message. While a turn
+   runs a foreground notification keeps the process (and the run) alive.
 
 ## Verified
 
-- `gradle assembleDebug` — builds clean (`app-debug.apk`, ~8 MB).
-- Tunnel behaviour tested against a real OpenSSH server with the same JSch
-  build the app ships (`TunnelTest.java`, scratch harness):
-  - no pin → connects, pins `SHA256:3rbH…`, `GET /health` returns 200 through the
-    forwarded loopback port;
-  - matching pin → connects, HTTP 200;
-  - stale pin after the server key changed → `HostKey has been changed` during
-    KEX, no auth attempt, HTTP never reached.
-  - Ephemeral local port (`setPortForwardingL(..., 0, ...)`) binds an OS-assigned
-    port, so the app never collides with something already on 8642 on the phone.
+- `./gradlew assembleDebug` → BUILD SUCCESSFUL (`0.2.0`, debug APK).
+- **Transport**, against a real OpenSSH server with the same JSch build the app
+  ships (`tools/ssh-exec-check/ExecTest.java`):
+  - resolves `/usr/local/bin/hermes` over `sh -lc`;
+  - streams JSONL progressively — `system/init` at 7.3 s, `text` deltas at
+    11.4 s, `result` at 13.9 s (not buffered to the end);
+  - exit status retrieved correctly (polled after EOF; a naive read returns
+    `-1`, which would hide failed turns — fixed, verified with `exit 7`).
+- **Pinning**, same harness: no pin → connects and pins; matching pin →
+  connects; changed server key → `HostKey has been changed` during KEX, no auth
+  attempt.
+- **CLI contract**: `hermes chat --format stream-json --oneshot --query-file -`
+  answers, returns `session_id`, and `--resume <id>` keeps context (verified by
+  asking a follow-up question in the resumed session).
 
 ## Not built yet
 
-- Image/file attachments (input and output media).
-- Kanban, cron and skill screens.
-- Multi-profile switching (one connection profile at a time).
-- Token/cost readout per turn (`usage` is parsed server-side but not shown).
+- Image/file attachments.
+- Kanban, cron, skills and memory screens.
+- Multiple connection profiles.
+- Live token/cost readout (tokens are in the `result` envelope, not yet shown).

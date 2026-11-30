@@ -169,49 +169,25 @@
                 android:inputType="textPassword" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <LinearLayout
+        <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+            android:hint="Working dir (optional, e.g. /root/project)"
+            app:boxBackgroundColor="@color/surface">
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:layout_width="0dp"
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/editWorkdir"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="API port on host"
-                app:boxBackgroundColor="@color/surface">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/editApiPort"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="number"
-                    android:text="8642" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1.6"
-                android:hint="API key"
-                app:boxBackgroundColor="@color/surface"
-                app:endIconMode="password_toggle">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/editApiKey"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="textPassword" />
-            </com.google.android.material.textfield.TextInputLayout>
-        </LinearLayout>
+                android:inputType="textNoSuggestions" />
+        </com.google.android.material.textfield.TextInputLayout>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="api_server must be enabled on the host and bound to 127.0.0.1. The app forwards a loopback port through SSH, so no port is opened to the internet."
+            android:text="Every message runs hermes chat --format stream-json over SSH. Nothing needs to be enabled or exposed on the host. Note: one-shot runs are non-interactive, so Hermes auto-approves dangerous commands in them — it has no human to ask."
             android:textColor="@color/muted"
             android:textSize="11sp" />
 

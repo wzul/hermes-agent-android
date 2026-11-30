@@ -44,7 +44,8 @@ class MainActivity : AppCompatActivity() {
         b.toolbar.setNavigationOnClickListener { b.drawer.openDrawer(GravityCompat.START) }
         b.toolbar.subtitle = "connecting…"
 
-        chat = ChatAdapter { msg, choice -> AgentController.approve(msg, choice) }
+        // SSH turns are non-interactive: Hermes has no human to ask, so approvals never surface here.
+        chat = ChatAdapter { _, _ -> }
         b.messages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         b.messages.adapter = chat
 
@@ -76,7 +77,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         observe()
-        if (AgentController.api == null) {
+        if (AgentController.link.value != Link.READY) {
             AgentController.connect { ok, msg -> if (!ok) toast(msg) }
         }
     }

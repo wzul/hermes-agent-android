@@ -15,13 +15,13 @@ data class ConnConfig(
     val password: String = "",
     val privateKey: String = "",
     val passphrase: String = "",
-    val apiPort: Int = 8642,
-    val apiKey: String = ""
+    val workdir: String = "",
+    val hermesBin: String = "hermes"
 ) {
     fun toJson(): String = JSONObject()
         .put("alias", alias).put("host", host).put("port", port).put("user", user)
         .put("auth", auth).put("password", password).put("key", privateKey)
-        .put("passphrase", passphrase).put("apiPort", apiPort).put("apiKey", apiKey)
+        .put("passphrase", passphrase).put("workdir", workdir).put("bin", hermesBin)
         .toString()
 
     companion object {
@@ -38,8 +38,8 @@ data class ConnConfig(
                     password = o.optString("password", ""),
                     privateKey = o.optString("key", ""),
                     passphrase = o.optString("passphrase", ""),
-                    apiPort = o.optInt("apiPort", 8642),
-                    apiKey = o.optString("apiKey", "")
+                    workdir = o.optString("workdir", ""),
+                    hermesBin = o.optString("bin", "hermes")
                 )
             } catch (t: Throwable) {
                 ConnConfig()
@@ -82,10 +82,6 @@ object Prefs {
     var config: ConnConfig
         get() = ConnConfig.fromJson(sp.getString("config", null))
         set(value) = sp.edit().putString("config", value.toJson()).apply()
-
-    var hostPin: String?
-        get() = sp.getString("host_pin", null)?.takeIf { it.isNotBlank() }
-        set(value) = sp.edit().putString("host_pin", value ?: "").apply()
 
     var lastSessionId: String?
         get() = sp.getString("last_session", null)?.takeIf { it.isNotBlank() }

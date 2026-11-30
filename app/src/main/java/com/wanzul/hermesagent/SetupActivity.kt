@@ -25,8 +25,7 @@ class SetupActivity : AppCompatActivity() {
         b.editPassword.setText(cfg.password)
         b.editKey.setText(cfg.privateKey)
         b.editPassphrase.setText(cfg.passphrase)
-        b.editApiPort.setText(cfg.apiPort.toString())
-        b.editApiKey.setText(cfg.apiKey)
+        b.editWorkdir.setText(cfg.workdir)
         if (cfg.auth == "key") b.radioKey.isChecked = true else b.radioPassword.isChecked = true
         applyAuthVisibility()
 
@@ -106,8 +105,8 @@ class SetupActivity : AppCompatActivity() {
             password = b.editPassword.text?.toString().orEmpty(),
             privateKey = b.editKey.text?.toString().orEmpty(),
             passphrase = b.editPassphrase.text?.toString().orEmpty(),
-            apiPort = b.editApiPort.text?.toString()?.toIntOrNull() ?: 8642,
-            apiKey = b.editApiKey.text?.toString()?.trim().orEmpty()
+            workdir = b.editWorkdir.text?.toString()?.trim().orEmpty(),
+            hermesBin = Prefs.config.hermesBin.ifBlank { "hermes" }
         )
     }
 }
