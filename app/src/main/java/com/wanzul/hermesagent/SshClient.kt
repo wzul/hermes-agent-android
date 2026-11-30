@@ -113,7 +113,7 @@ object SshClient {
             jsch.hostKeyRepository = pinnedRepo
 
             val s = jsch.getSession(cfg.user, cfg.host, cfg.port)
-            if (cfg.auth != "key") s.setPassword(cfg.password)
+            if (cfg.auth != "key") s.setPassword(cfg.password.toByteArray(Charsets.UTF_8))
             // With "no", JSch accepts a CHANGED host key even when the repository says
             // otherwise, so once a pin exists we must run in "yes" mode: an unexpected
             // key then throws during KEX, before any credential is sent.

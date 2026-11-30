@@ -1,9 +1,6 @@
 package com.wanzul.hermesagent
 
 import android.content.Context
-import android.content.SharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
 import org.json.JSONObject
 
 data class ConnConfig(
@@ -49,54 +46,33 @@ data class ConnConfig(
 }
 
 /**
- * Credentials and connection settings live in EncryptedSharedPreferences.
- * Falls back to private-mode prefs only if the keystore backend is unusable
- * (some emulators), so the app still starts instead of crashing.
+ * Connection settings live in [SecretStore] — a Keystore-backed AES-GCM store —
+ * so the SSH password and private key never sit in plain SharedPreferences.
+ * (androidx.security:security-crypto is deprecated, hence the hand-rolled store.)
  */
 object Prefs {
-    private lateinit var sp: SharedPreferences
-    private var encrypted = false
+    fun init(ctx: Context) = SecretStore.init(ctx)
 
-    fun init(ctx: Context) {
-        if (::sp.isInitialized) return
-        sp = try {
-            val master = MasterKey.Builder(ctx)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
-            val e = EncryptedSharedPreferences.create(
-                ctx,
-                "hermes_secure",
-                master,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-            encrypted = true
-            e
-        } catch (t: Throwable) {
-            ctx.getSharedPreferences("hermes_local", Context.MODE_PRIVATE)
-        }
-    }
-
-    fun isEncrypted(): Boolean = encrypted
+    fun isEncrypted(): Boolean = SecretStore.isEncrypted()
 
     var config: ConnConfig
-        get() = ConnConfig.fromJson(sp.getString("config", null))
-        set(value) = sp.edit().putString("config", value.toJson()).apply()
+        get() = ConnConfig.fromJson(SecretStore.get("config"))
+        set(value) = SecretStore.put("config", value.toJson())
 
     var lastSessionId: String?
-        get() = sp.getString("last_session", null)?.takeIf { it.isNotBlank() }
-        set(value) = sp.edit().putString("last_session", value ?: "").apply()
+        get() = SecretStore.get("last_session")?.takeIf { it.isNotBlank() }
+        set(value) = SecretStore.put("last_session", value ?: "")
 
     /** Pins are per endpoint: switching to another server must not inherit the old key. */
     fun hostPinFor(host: String, port: Int): String? =
-        sp.getString(pinKey(host, port), null)?.takeIf { it.isNotBlank() }
+        SecretStore.get(pinKey(host, port))?.takeIf { it.isNotBlank() }
 
     fun setHostPin(host: String, port: Int, fp: String?) {
-        sp.edit().putString(pinKey(host, port), fp ?: "").apply()
+        SecretStore.put(pinKey(host, port), fp ?: "")
     }
 
     fun clearHostPin(host: String, port: Int) {
-        sp.edit().remove(pinKey(host, port)).apply()
+        SecretStore.put(pinKey(host, port), null)
     }
 
     private fun pinKey(host: String, port: Int) = "pin_${host.trim().lowercase()}_$port"

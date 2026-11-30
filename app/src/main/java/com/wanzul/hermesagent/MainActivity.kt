@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
+import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -77,6 +78,7 @@ class MainActivity : AppCompatActivity() {
             } else false
         }
 
+        wireBackNavigation()
         observe()
         if (AgentController.link.value != Link.READY) {
             AgentController.connect { ok, msg -> if (!ok) toast(msg) }
@@ -193,8 +195,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onBackPressed() {
-        if (b.drawer.isDrawerOpen(GravityCompat.START)) b.drawer.closeDrawer(GravityCompat.START)
-        else super.onBackPressed()
+    private fun wireBackNavigation() {
+        onBackPressedDispatcher.addCallback(this) {
+            if (b.drawer.isDrawerOpen(GravityCompat.START)) {
+                b.drawer.closeDrawer(GravityCompat.START)
+            } else {
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        }
     }
 }

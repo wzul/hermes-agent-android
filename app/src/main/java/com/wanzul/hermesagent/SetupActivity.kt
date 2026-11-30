@@ -140,7 +140,7 @@ class SetupActivity : AppCompatActivity() {
                 if (pass != null) pass.toByteArray(Charsets.UTF_8) else null
             )
             val blob = kp.publicKeyBlob
-            val type = kp.keyType ?: "ssh-ed25519"
+            val type = kp.keyTypeString.ifBlank { "ssh-ed25519" }
             val b64 = android.util.Base64.encodeToString(blob, android.util.Base64.NO_WRAP)
             "${type} $b64 hermes-android@${Build.MODEL}" to
                 PinnedHostKeys.fingerprint(blob)
