@@ -148,7 +148,19 @@ object SshClient {
                         "Use 'Reset pinned host key' in Settings only if you know why it changed."
                 )
             } else {
-                Outcome(false, msg)
+                val hint = when {
+                    msg.contains("Auth fail", ignoreCase = true) && cfg.auth != "key" ->
+                        "\n\nThe server refused password authentication. Most hosts disable it " +
+                            "(PasswordAuthentication no) — use a private key: Settings → Generate key."
+                    msg.contains("Auth fail", ignoreCase = true) ->
+                        "\n\nThe server refused this key. Check it is in ~/.ssh/authorized_keys for ${cfg.user}."
+                    msg.contains("UnknownHost", ignoreCase = true) ||
+                        msg.contains("Connection refused", ignoreCase = true) ||
+                        msg.contains("timeout", ignoreCase = true) ->
+                        "\n\nCheck the host, the SSH port, and that the phone can reach it (VPN up?)."
+                    else -> ""
+                }
+                Outcome(false, msg + hint)
             }
         }
     }

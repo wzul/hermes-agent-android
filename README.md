@@ -84,11 +84,17 @@ Nous/Hermes artwork from the agent repo's `assets/`.
 
 ## Build
 
+CI builds it — no local Android toolchain needed:
+
+- every push to `main` (and every PR) → workflow **android** builds and uploads
+  the APK as the `hermes-agent-android-debug` artifact;
+- push a tag `v*` → the APK is attached to a GitHub Release.
+
+Locally, if you want it:
+
 ```bash
-# JDK 17, Android SDK 35
 echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-./gradlew assembleDebug
-# app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 ```
 
 `minSdk 26`, `targetSdk 35`. Dependencies: AppCompat/Material, JSch (mwiede
@@ -97,7 +103,9 @@ fork), Markwon. OkHttp is not used in this version.
 ## Using it
 
 1. Settings: host, SSH port, user, password *or* private key (+ passphrase),
-   optional working dir.
+   optional working dir. If the host runs the usual `PasswordAuthentication no`,
+   tap **Generate a key on this phone**, copy the public key, and append it to
+   `~/.ssh/authorized_keys` on the server.
 2. **Test** — connects, resolves `hermes`, prints its version, lists sessions.
 3. **Save & connect** — pins the host key on first contact and shows the
    SHA-256 fingerprint; later connections must present the same key

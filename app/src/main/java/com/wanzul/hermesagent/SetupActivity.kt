@@ -1,12 +1,21 @@
 package com.wanzul.hermesagent
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.jcraft.jsch.JSch
+import com.jcraft.jsch.KeyPair
 import com.wanzul.hermesagent.databinding.ActivitySetupBinding
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 class SetupActivity : AppCompatActivity() {
 
@@ -32,6 +41,9 @@ class SetupActivity : AppCompatActivity() {
         b.authGroup.setOnCheckedChangeListener { _, _ -> applyAuthVisibility() }
 
         showPin(cfg.host, cfg.port)
+
+        b.btnGenKey.setOnClickListener { generateKey() }
+        b.btnCopyPub.setOnClickListener { copyPubKey() }
 
         b.btnResetHostKey.setOnClickListener {
             val host = b.editHost.text?.toString()?.trim().orEmpty()
@@ -75,6 +87,49 @@ class SetupActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun generateKey() {
+        b.btnGenKey.isEnabled = false
+        b.textStatus.text = "Generating an ed25519 key…"
+        lifecycleScope.launch {
+            val generated = withContext(Dispatchers.IO) {
+                runCatching {
+                    val jsch = JSch()
+                    val kp = KeyPair.genKeyPair(jsch, KeyPair.ED25519)
+                    val priv = ByteArrayOutputStream().use { os ->
+                        kp.writePrivateKey(os)
+                        os.toString("UTF-8")
+                    }
+                    val pub = ByteArrayOutputStream().use { os ->
+                        kp.writePublicKey(os, "hermes-android@${Build.MODEL}")
+                        os.toString("UTF-8").trim()
+                    }
+                    priv to pub
+                }
+            }
+            b.btnGenKey.isEnabled = true
+            generated.onSuccess { (priv, pub) ->
+                b.radioKey.isChecked = true
+                b.editKey.setText(priv)
+                applyAuthVisibility()
+                b.textPubKey.text = pub
+                b.textPubKey.visibility = View.VISIBLE
+                b.btnCopyPub.visibility = View.VISIBLE
+                b.textStatus.text =
+                    "Key ready. Add the public key to ~/.ssh/authorized_keys on the server, then Test."
+            }.onFailure {
+                b.textStatus.text = "Key generation failed: ${it.message}"
+            }
+        }
+    }
+
+    private fun copyPubKey() {
+        val pub = b.textPubKey.text?.toString().orEmpty()
+        if (pub.isBlank()) return
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("Hermes public key", pub))
+        b.textStatus.text = "Public key copied."
     }
 
     private fun showPin(host: String, port: Int, cleared: Boolean = false) {

@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
             b.input.requestFocus()
         }
         b.btnSettings.setOnClickListener { openSetup() }
+        b.errorBanner.setOnClickListener { openSetup() }
         b.btnReconnect.setOnClickListener {
             b.drawer.closeDrawer(GravityCompat.START)
             AgentController.connect { ok, msg -> toast(if (ok) "Connected" else msg) }
@@ -85,6 +86,12 @@ class MainActivity : AppCompatActivity() {
     private fun submit() {
         val text = b.input.text?.toString().orEmpty()
         if (text.isBlank()) return
+        if (AgentController.link.value != Link.READY) {
+            // Keep the draft: the user retries as soon as the tunnel is up.
+            toast("Connecting…")
+            AgentController.connect { ok, msg -> if (!ok) toast(msg) }
+            return
+        }
         b.input.setText("")
         AgentController.send(text)
     }
@@ -129,6 +136,20 @@ class MainActivity : AppCompatActivity() {
                             Link.CONNECTING -> "connecting…"
                             Link.READY -> agentTitle()
                             Link.ERROR -> "connection error"
+                        }
+                        val failed = link == Link.ERROR
+                        b.errorBanner.visibility =
+                            if (failed) android.view.View.VISIBLE else android.view.View.GONE
+                        if (failed) {
+                            b.bannerText.text = AgentController.detail.value
+                                .ifBlank { "connection failed" }
+                        }
+                    }
+                }
+                launch {
+                    AgentController.detail.collect { detail ->
+                        if (b.errorBanner.visibility == android.view.View.VISIBLE) {
+                            b.bannerText.text = detail.ifBlank { "connection failed" }
                         }
                     }
                 }
