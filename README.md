@@ -68,6 +68,20 @@ message resumes the same conversation.
 - Only `INTERNET` (plus notification/FGS) permissions. No analytics, no
   Firebase.
 
+## What it looks like
+
+Rendered from the real layouts by `./gradlew testDebugUnitTest` (Robolectric
+native graphics — no mockups, no device needed):
+
+| Chat | Settings |
+|---|---|
+| ![chat](docs/screenshots/main.png) | ![settings](docs/screenshots/setup.png) |
+
+Palette is the shipped Hermes dark theme (`ui-tui/src/theme.ts`, `DARK_SEEDS`):
+`#101014` background, `#1A1A2E` surface, `#333355` active row, `#FFBF00` accent,
+`#FFF8DC` text, `#CD7F32` border. The launcher icon and header mark are the
+Nous/Hermes artwork from the agent repo's `assets/`.
+
 ## Build
 
 ```bash

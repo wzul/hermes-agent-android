@@ -16,6 +16,8 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             android:background="@color/bg"
+            app:logo="@drawable/logo_hermes"
+            app:logoDescription="Hermes"
             app:navigationIcon="@drawable/ic_menu"
             app:title="@string/app_name"
             app:titleTextColor="@color/text" />
@@ -35,16 +37,41 @@
                 android:paddingEnd="12dp"
                 android:paddingBottom="8dp" />
 
-            <TextView
+            <LinearLayout
                 android:id="@+id/emptyState"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
+                android:orientation="vertical"
                 android:padding="32dp"
-                android:text="Connected over SSH.\nSend a message to start a session."
-                android:textColor="@color/muted"
-                android:textSize="14sp"
-                android:visibility="gone" />
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="88dp"
+                    android:layout_height="88dp"
+                    android:alpha="0.92"
+                    android:contentDescription="Hermes"
+                    android:src="@drawable/logo_hermes" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:gravity="center"
+                    android:text="Hermes Agent"
+                    android:textColor="@color/text"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="Connected over SSH.\nSend a message to start a session."
+                    android:textColor="@color/muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
         </FrameLayout>
 
         <LinearLayout

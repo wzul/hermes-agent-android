@@ -12,22 +12,41 @@
         android:orientation="vertical"
         android:padding="20dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Hermes"
-            android:textColor="@color/gold"
-            android:textSize="26sp"
-            android:textStyle="bold" />
-
-        <TextView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="18dp"
-            android:text="Native client. One SSH tunnel, nothing else exposed."
-            android:textColor="@color/muted"
-            android:textSize="13sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:contentDescription="Hermes"
+                android:src="@drawable/logo_hermes" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Hermes Agent"
+                    android:textColor="@color/gold"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Native client over SSH"
+                    android:textColor="@color/muted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
 
         <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
@@ -209,11 +228,12 @@
 
             <Button
                 android:id="@+id/btnTest"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Test" />
+                android:text="Test"
+                android:textColor="@color/gold" />
 
             <Button
                 android:id="@+id/btnSave"
@@ -221,9 +241,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:layout_weight="1"
+                android:background="@drawable/bg_save"
                 android:text="Save &amp; connect"
                 android:textColor="@color/onGold"
-                app:backgroundTint="@color/gold" />
+                app:backgroundTint="@null" />
         </LinearLayout>
 
         <Button
@@ -232,7 +253,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Reset pinned host key" />
+            android:text="Reset pinned host key"
+            android:textColor="@color/muted" />
 
         <TextView
             android:id="@+id/textStatus"

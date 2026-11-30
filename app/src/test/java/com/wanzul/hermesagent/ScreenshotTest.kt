@@ -1,0 +1,98 @@
+package com.wanzul.hermesagent
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.appcompat.view.ContextThemeWrapper
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.test.core.app.ApplicationProvider
+import com.wanzul.hermesagent.databinding.ActivityMainBinding
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Renders the real layouts (no mock artwork) to PNG so the UI can be reviewed
+ * without a device. Robolectric native graphics mode draws with the same
+ * Android view code the APK runs.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ScreenshotTest {
+
+    private fun render(view: View, name: String) {
+        shadowOf(Looper.getMainLooper()).idle()
+        val w = 411 * 2
+        val h = 891 * 2
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+        )
+        view.layout(0, 0, w, h)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        val out = File("build/screenshots").apply { mkdirs() }.resolve("$name.png")
+        out.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        println("WROTE ${out.absolutePath} ${out.length()} bytes")
+    }
+
+    @Test
+    fun mainScreen() {
+        val app = ApplicationProvider.getApplicationContext<App>()
+        val ctx = ContextThemeWrapper(app, R.style.Theme_Hermes)
+        val b = ActivityMainBinding.inflate(LayoutInflater.from(ctx))
+        b.toolbar.subtitle = "hermes-agent · v0.22.5"
+        b.emptyState.visibility = View.GONE
+
+        val adapter = ChatAdapter { _, _ -> }
+        b.messages.layoutManager = LinearLayoutManager(ctx).apply { stackFromEnd = true }
+        b.messages.adapter = adapter
+        adapter.submitList(
+            listOf(
+                UiMsg(1, MsgKind.USER, text = "Check whether the staging deploy finished, then summarise the failing test."),
+                UiMsg(2, MsgKind.TOOL, tool = "terminal", preview = "ssh ops@staging 'systemctl status hermes'", state = 1),
+                UiMsg(3, MsgKind.TOOL, tool = "read_file", preview = "tests/test_checkout.py", state = 0),
+                UiMsg(4, MsgKind.AGENT, text = "Staging is up. One test fails:\n\n**`test_checkout_total`** — expects `120.00`, got `119.99`.\n\n- rounding happens before the discount\n- fix: round once, after tax\n\n```python\ntotal = round(subtotal * (1 - discount) * (1 + tax), 2)\n```"),
+                UiMsg(5, MsgKind.NOTE, text = "tokens 12.4k · 18.2s · local-c84d1c54")
+            )
+        )
+        b.input.setText("")
+
+        // Let the RecyclerView lay its children out before drawing.
+        b.root.let {
+            it.measure(
+                View.MeasureSpec.makeMeasureSpec(411 * 2, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(891 * 2, View.MeasureSpec.EXACTLY)
+            )
+            it.layout(0, 0, 411 * 2, 891 * 2)
+        }
+        b.messages.measure(
+            View.MeasureSpec.makeMeasureSpec(411 * 2, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(700 * 2, View.MeasureSpec.EXACTLY)
+        )
+        b.messages.layout(0, 0, 411 * 2, 700 * 2)
+        render(b.root, "main")
+    }
+
+    @Test
+    fun setupScreen() {
+        val app = ApplicationProvider.getApplicationContext<App>()
+        val ctx = ContextThemeWrapper(app, R.style.Theme_Hermes)
+        val b = com.wanzul.hermesagent.databinding.ActivitySetupBinding.inflate(LayoutInflater.from(ctx))
+        b.editHost.setText("agent.example.com")
+        b.editPassword.setText("••••••••••")
+        b.textStatus.text = "SSH OK\nhost key SHA256:3rbHNSxWEQzMqRcCpeLFMVYlycvdVm5BVtO3gcAuFDw\nbin /usr/local/bin/hermes\nversion Hermes Agent v0.22.5"
+        render(b.root, "setup")
+    }
+
+    @Suppress("unused")
+    private fun lp() = ViewGroup.LayoutParams.MATCH_PARENT
+}
