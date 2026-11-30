@@ -112,6 +112,7 @@ Kotlin, no `kotlin-android` plugin), Gradle 9.9.3, JDK 21.
 | androidx.security:security-crypto | 1.1.0 |
 | kotlinx-coroutines-android | 1.11.0 |
 | com.github.mwiede:jsch | 2.28.8 |
+| org.bouncycastle:bcprov-jdk18on | 1.87 (EdDSA support — jsch's POM declares no deps) |
 | io.noties.markwon:core | 4.6.2 (archived upstream — last release) |
 | org.robolectric (tests) | 4.18.1 |
 
