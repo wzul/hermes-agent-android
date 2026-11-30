@@ -1,0 +1,178 @@
+package com.wanzul.hermesagent
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.inputmethod.EditorInfo
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.view.GravityCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.wanzul.hermesagent.databinding.ActivityMainBinding
+import kotlinx.coroutines.launch
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var b: ActivityMainBinding
+    private lateinit var chat: ChatAdapter
+    private lateinit var sessions: SessionAdapter
+    private var lastCount = 0
+
+    private val notifPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        b = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(b.root)
+
+        if (Prefs.config.host.isBlank()) {
+            startActivity(android.content.Intent(this, SetupActivity::class.java))
+            finish()
+            return
+        }
+        askNotificationsIfNeeded()
+
+        b.toolbar.setNavigationOnClickListener { b.drawer.openDrawer(GravityCompat.START) }
+        b.toolbar.subtitle = "connecting…"
+
+        chat = ChatAdapter { msg, choice -> AgentController.approve(msg, choice) }
+        b.messages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
+        b.messages.adapter = chat
+
+        sessions = SessionAdapter { s ->
+            AgentController.openSession(s.id)
+            b.drawer.closeDrawer(GravityCompat.START)
+        }
+        b.sessionList.layoutManager = LinearLayoutManager(this)
+        b.sessionList.adapter = sessions
+
+        b.btnNew.setOnClickListener {
+            AgentController.newSession()
+            b.drawer.closeDrawer(GravityCompat.START)
+            b.input.requestFocus()
+        }
+        b.btnSettings.setOnClickListener { openSetup() }
+        b.btnReconnect.setOnClickListener {
+            b.drawer.closeDrawer(GravityCompat.START)
+            AgentController.connect { ok, msg -> toast(if (ok) "Connected" else msg) }
+        }
+
+        b.btnSend.setOnClickListener {
+            if (AgentController.busy.value) AgentController.stop() else submit()
+        }
+        b.input.setOnEditorActionListener { v, action, _ ->
+            if (action == EditorInfo.IME_ACTION_SEND) {
+                submit(); v.text = ""; true
+            } else false
+        }
+
+        observe()
+        if (AgentController.api == null) {
+            AgentController.connect { ok, msg -> if (!ok) toast(msg) }
+        }
+    }
+
+    private fun submit() {
+        val text = b.input.text?.toString().orEmpty()
+        if (text.isBlank()) return
+        b.input.setText("")
+        AgentController.send(text)
+    }
+
+    private fun openSetup() {
+        startActivity(android.content.Intent(this, SetupActivity::class.java))
+        b.drawer.closeDrawer(GravityCompat.START)
+    }
+
+    private fun observe() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    AgentController.messages.collect { list ->
+                        chat.submitList(list)
+                        if (list.size != lastCount) {
+                            lastCount = list.size
+                            if (list.isNotEmpty()) {
+                                b.messages.post {
+                                    b.messages.scrollToPosition(chat.itemCount - 1)
+                                }
+                            }
+                        } else if (list.isNotEmpty()) {
+                            b.messages.post {
+                                val lm = b.messages.layoutManager as LinearLayoutManager
+                                if (lm.findLastVisibleItemPosition() >= chat.itemCount - 3) {
+                                    b.messages.scrollToPosition(chat.itemCount - 1)
+                                }
+                            }
+                        }
+                        b.emptyState.visibility = if (list.isEmpty()) android.view.View.VISIBLE
+                        else android.view.View.GONE
+                    }
+                }
+                launch {
+                    AgentController.sessions.collect { sessions.submitList(it) }
+                }
+                launch {
+                    AgentController.link.collect { link ->
+                        b.toolbar.subtitle = when (link) {
+                            Link.DISCONNECTED -> "offline"
+                            Link.CONNECTING -> "connecting…"
+                            Link.READY -> agentTitle()
+                            Link.ERROR -> "connection error"
+                        }
+                    }
+                }
+                launch {
+                    AgentController.model.collect { b.toolbar.subtitle = agentTitle() }
+                }
+                launch {
+                    AgentController.busy.collect { busy ->
+                        b.btnSend.alpha = if (busy) 0.55f else 1f
+                        b.btnSend.contentDescription = if (busy) "Stop" else "Send"
+                        if (busy) AgentService.start(this@MainActivity)
+                        else AgentService.stop(this@MainActivity)
+                    }
+                }
+                launch {
+                    AgentController.detail.collect { b.connLabel.text = it.ifBlank { "disconnected" } }
+                }
+            }
+        }
+
+        b.toolbar.setOnClickListener {
+            b.messages.post {
+                if (chat.itemCount > 0) b.messages.scrollToPosition(chat.itemCount - 1)
+            }
+        }
+    }
+
+    private fun agentTitle(): String {
+        val model = AgentController.model.value
+        return if (AgentController.link.value == Link.READY) model.ifBlank { "connected" } else "offline"
+    }
+
+    private fun toast(s: String) = Toast.makeText(this, s.take(220), Toast.LENGTH_LONG).show()
+
+    private fun askNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    override fun onBackPressed() {
+        if (b.drawer.isDrawerOpen(GravityCompat.START)) b.drawer.closeDrawer(GravityCompat.START)
+        else super.onBackPressed()
+    }
+}

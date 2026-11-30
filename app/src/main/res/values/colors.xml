@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0A0C10</color>
+    <color name="surface">#12161D</color>
+    <color name="surface2">#1A2029</color>
+    <color name="gold">#E0B15C</color>
+    <color name="onGold">#1A1408</color>
+    <color name="text">#E9EDF2</color>
+    <color name="muted">#8A94A6</color>
+    <color name="green">#4ADE80</color>
+    <color name="red">#F87171</color>
+    <color name="divider">#232B36</color>
+</resources>
