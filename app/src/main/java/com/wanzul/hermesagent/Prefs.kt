@@ -63,6 +63,13 @@ object Prefs {
         get() = SecretStore.get("last_session")?.takeIf { it.isNotBlank() }
         set(value) = SecretStore.put("last_session", value ?: "")
 
+    fun lastSessionFor(profile: String?): String? =
+        SecretStore.get("last_session_${profile ?: "default"}")?.takeIf { it.isNotBlank() }
+
+    fun setLastSessionFor(profile: String?, id: String?) {
+        SecretStore.put("last_session_${profile ?: "default"}", id ?: "")
+    }
+
     /** Pins are per endpoint: switching to another server must not inherit the old key. */
     fun hostPinFor(host: String, port: Int): String? =
         SecretStore.get(pinKey(host, port))?.takeIf { it.isNotBlank() }

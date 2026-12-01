@@ -21,7 +21,9 @@ data class SessionInfo(
     val subtitle: String,
     val lastActive: Double,
     /** Workspace the CLI reports for this session — used as the sidebar folder. */
-    val group: String = ""
+    val group: String = "",
+    /** The CLI's Preview column (named profiles); shown under the title. */
+    val preview: String = ""
 )
 
 enum class Link { DISCONNECTED, CONNECTING, READY, ERROR }

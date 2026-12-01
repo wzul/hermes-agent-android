@@ -38,7 +38,7 @@ class SessionAdapter(
             is SideRow.Session -> {
                 val h = holder as RowVH
                 h.b.title.text = row.info.title
-                h.b.subtitle.text = row.info.subtitle
+                h.b.subtitle.text = row.info.preview.ifBlank { row.info.subtitle }
                 h.b.root.setOnClickListener { onClick(row.info) }
                 h.b.root.setOnLongClickListener { onLongClick(row.info); true }
             }

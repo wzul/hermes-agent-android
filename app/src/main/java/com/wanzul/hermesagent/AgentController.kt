@@ -184,37 +184,87 @@ object AgentController {
 
     fun openBot(profile: ProfileInfo) {
         activeProfile = profile.name
-        newSession()
-        loadSessions()
+        clearConversation()
+        val cfg = Prefs.config
+        scope.launch {
+            val rows = runCatching {
+                val (code, out, _) = SshClient.capture(cmd(cfg, "sessions list --limit 40"))
+                if (code != 0) emptyList() else parseSessionList(out)
+            }.getOrDefault(emptyList())
+            _sessions.value = rows
+            val remembered = Prefs.lastSessionFor(activeProfile)
+            val target = rows.firstOrNull { it.id == remembered }
+                ?: rows.firstOrNull { it.title != "—" }
+                ?: rows.firstOrNull()
+            if (target != null) openSession(target.id, quiet = true) else note("No sessions for this bot yet.")
+        }
     }
 
     fun useDefaultAgent() {
         activeProfile = null
-        newSession()
-        loadSessions()
+        clearConversation()
+        val remembered = Prefs.lastSessionFor(null)
+        if (remembered != null) openSession(remembered, quiet = true) else loadSessions()
     }
 
+    private fun clearConversation() {
+        sessionId = null
+        synchronized(lock) {
+            assistantKey = null
+            runningTools.clear()
+            _messages.value = emptyList()
+        }
+    }
+
+    /**
+     * `hermes sessions list` prints a fixed-width table whose middle column is
+     * "Workspace" for the default profile and "Preview" for named profiles, so the
+     * column offsets are read from the header instead of assumed.
+     */
     private fun parseSessionList(text: String): List<SessionInfo> {
+        val lines = text.lines().filter { it.isNotBlank() }
+        val header = lines.firstOrNull { it.trimStart().startsWith("Title") } ?: return emptyList()
+
+        fun at(label: String): Int = header.indexOf(label).takeIf { it >= 0 } ?: -1
+        val previewStart = listOf("Preview", "Workspace").map { at(it) }.maxOrNull()?.let {
+            if (it >= 0) it else -1
+        } ?: -1
+        val lastActiveStart = at("Last Active")
+        val idStart = header.lastIndexOf("ID").takeIf { it >= 0 } ?: -1
+        val hasPreview = previewStart > 0
+
         val out = ArrayList<SessionInfo>()
-        for (raw in text.lines()) {
+        for (raw in lines) {
             val line = raw.trimEnd()
-            if (line.isBlank()) continue
-            if (line.startsWith("Title")) continue
-            if (line.startsWith("─") || line.startsWith("—") || line.startsWith("-")) continue
-            if (line.contains("more not shown")) continue
-            val parts = line.trim().split(Regex("\\s{2,}")).filter { it.isNotBlank() }
-            val id = line.trim().split(Regex("\\s+")).lastOrNull() ?: continue
+            if (line.startsWith("Title") || line.startsWith("─") || line.contains("more not shown")) continue
+            val id: String
+            val title: String
+            val middle: String
+            val whenText: String
+            if (hasPreview && lastActiveStart > previewStart && idStart > lastActiveStart) {
+                if (line.length <= idStart) continue
+                id = line.substring(idStart).trim()
+                title = line.substring(0, previewStart).trim()
+                middle = line.substring(previewStart, lastActiveStart).trim()
+                whenText = line.substring(lastActiveStart, idStart).trim()
+            } else {
+                val parts = line.trim().split(Regex("\\s{2,}")).filter { it.isNotBlank() }
+                if (parts.size < 2) continue
+                id = line.trim().split(Regex("\\s+")).last()
+                title = parts[0]
+                middle = parts.getOrNull(1).orEmpty()
+                whenText = parts.getOrNull(2).orEmpty()
+            }
             if (id.length < 6 || id.contains(" ")) continue
-            val title = parts.firstOrNull()?.trim().orEmpty().ifBlank { id }
-            val workspace = parts.getOrNull(1)?.trim().orEmpty()
-            val whenText = parts.getOrNull(2)?.trim().orEmpty()
+            if (id == "ID") continue
             out.add(
                 SessionInfo(
                     id = id,
-                    title = title,
+                    title = title.ifBlank { id },
                     subtitle = whenText.ifBlank { "session" },
                     lastActive = 0.0,
-                    group = workspace.ifBlank { "sessions" }
+                    group = if (hasPreview) activeProfile ?: "sessions" else middle.ifBlank { "sessions" },
+                    preview = if (hasPreview) middle else ""
                 )
             )
         }
@@ -239,6 +289,7 @@ object AgentController {
     fun openSession(id: String, quiet: Boolean = false) {
         sessionId = id
         Prefs.lastSessionId = id
+        Prefs.setLastSessionFor(activeProfile, id)
         val cfg = Prefs.config
         scope.launch {
             if (!quiet) note("loading history…")
