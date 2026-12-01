@@ -371,6 +371,12 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 launch {
+                    AgentController.loading.collect { loading ->
+                        b.threadProgress.visibility =
+                            if (loading) android.view.View.VISIBLE else android.view.View.GONE
+                    }
+                }
+                launch {
                     AgentController.busy.collect { busy ->
                         b.btnSend.alpha = if (busy) 0.55f else 1f
                         b.btnSend.contentDescription = if (busy) "Stop" else "Send"

@@ -23,6 +23,15 @@
             app:title="@string/app_name"
             app:titleTextColor="@color/text" />
 
+        <ProgressBar
+            android:id="@+id/threadProgress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/gold"
+            android:visibility="gone" />
+
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
