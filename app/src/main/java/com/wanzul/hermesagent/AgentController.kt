@@ -216,60 +216,8 @@ object AgentController {
         }
     }
 
-    /**
-     * `hermes sessions list` prints a fixed-width table whose middle column is
-     * "Workspace" for the default profile and "Preview" for named profiles, so the
-     * column offsets are read from the header instead of assumed.
-     */
-    private fun parseSessionList(text: String): List<SessionInfo> {
-        val lines = text.lines().filter { it.isNotBlank() }
-        val header = lines.firstOrNull { it.trimStart().startsWith("Title") } ?: return emptyList()
-
-        fun at(label: String): Int = header.indexOf(label).takeIf { it >= 0 } ?: -1
-        val previewStart = listOf("Preview", "Workspace").map { at(it) }.maxOrNull()?.let {
-            if (it >= 0) it else -1
-        } ?: -1
-        val lastActiveStart = at("Last Active")
-        val idStart = header.lastIndexOf("ID").takeIf { it >= 0 } ?: -1
-        val hasPreview = previewStart > 0
-
-        val out = ArrayList<SessionInfo>()
-        for (raw in lines) {
-            val line = raw.trimEnd()
-            if (line.startsWith("Title") || line.startsWith("─") || line.contains("more not shown")) continue
-            val id: String
-            val title: String
-            val middle: String
-            val whenText: String
-            if (hasPreview && lastActiveStart > previewStart && idStart > lastActiveStart) {
-                if (line.length <= idStart) continue
-                id = line.substring(idStart).trim()
-                title = line.substring(0, previewStart).trim()
-                middle = line.substring(previewStart, lastActiveStart).trim()
-                whenText = line.substring(lastActiveStart, idStart).trim()
-            } else {
-                val parts = line.trim().split(Regex("\\s{2,}")).filter { it.isNotBlank() }
-                if (parts.size < 2) continue
-                id = line.trim().split(Regex("\\s+")).last()
-                title = parts[0]
-                middle = parts.getOrNull(1).orEmpty()
-                whenText = parts.getOrNull(2).orEmpty()
-            }
-            if (id.length < 6 || id.contains(" ")) continue
-            if (id == "ID") continue
-            out.add(
-                SessionInfo(
-                    id = id,
-                    title = title.ifBlank { id },
-                    subtitle = whenText.ifBlank { "session" },
-                    lastActive = 0.0,
-                    group = if (hasPreview) activeProfile ?: "sessions" else middle.ifBlank { "sessions" },
-                    preview = if (hasPreview) middle else ""
-                )
-            )
-        }
-        return out
-    }
+    private fun parseSessionList(text: String): List<SessionInfo> =
+        SessionTable.parse(text, activeProfile ?: "sessions")
 
     private fun resumeLast() {
         val last = Prefs.lastSessionId ?: return

@@ -1,0 +1,6 @@
+Title                        Workspace          Last Active   ID
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Compile Hermes agent as na   root               just now      local-c84d1c544b851cfe404ec1818e88abbf6caeacf694886ec7c3fb9b732c9d5632
+Review PR 147265 hermes-ag   root               27m ago       local-32cc9644849d122d7c3190041eef201d363a17ff427d20165103ce4c66e8b506
+Semak transaksi Dhiya Irdi   root               2026-11-13    local-bac1c5915168c0e5e5a9e746d8cd3e32247e913cfe3254c12655c1c961b1653e
+  … more not shown (use --limit 6 to see more)
