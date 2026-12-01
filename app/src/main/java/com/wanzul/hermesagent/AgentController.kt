@@ -473,7 +473,7 @@ object AgentController {
      * tap on the bubble) calls back in here.
      */
     private suspend fun deliver(job: PendingTurn): Boolean {
-        if (_busy.value) return
+        if (_busy.value) return false
         val cfg = Prefs.config
         _busy.value = true
 
