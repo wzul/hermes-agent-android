@@ -149,6 +149,41 @@ class ScreenshotTest {
     }
 
     @Test
+    fun kanbanPanel() {
+        val app = ApplicationProvider.getApplicationContext<App>()
+        val ctx = ContextThemeWrapper(app, R.style.Theme_Hermes)
+        val b = com.wanzul.hermesagent.databinding.ActivityPanelBinding.inflate(LayoutInflater.from(ctx))
+        b.panelToolbar.title = "Kanban"
+        b.panelProgress.visibility = View.GONE
+        listOf("Boards", "Tasks").forEachIndexed { i, label ->
+            val chip = android.widget.TextView(ctx).apply {
+                text = label
+                textSize = 12f
+                setPadding(36, 18, 36, 18)
+                setTextColor(android.graphics.Color.parseColor(if (i == 0) "#FFBF00" else "#9AA0B5"))
+            }
+            val lp = android.widget.LinearLayout.LayoutParams(-2, -2)
+            lp.marginEnd = 42
+            b.chips.addView(chip, lp)
+        }
+        b.panelText.text = """SLUG                      NAME                          COUNTS
+default                   Default                       archived=148
+chip                      CHIP Platform                 archived=7, done=16
+jomform                   JomForm                       archived=4461, blocked=2,
+                                                        done=125, scheduled=1, todo=5
+
+Current board: jomform
+
+Board: jomform (2 other boards)
+✓ t_7a0e70bb  done      jf-deployer   release: cut the next release
+✓ t_d081f5e8  done      jf-qa         verify v1.48.0 in prod
+● t_3177b1b2  todo      jf-dev        settings palette -> tokens
+● t_276ba723  blocked   jf-qa         verify v1.50.0 in prod"""
+        b.panelStatus.text = "$ hermes kanban boards"
+        render(b.root, "kanban")
+    }
+
+    @Test
     fun setupScreen() {
         val app = ApplicationProvider.getApplicationContext<App>()
         val ctx = ContextThemeWrapper(app, R.style.Theme_Hermes)

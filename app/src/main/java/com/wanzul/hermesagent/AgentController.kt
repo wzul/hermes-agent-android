@@ -434,6 +434,16 @@ object AgentController {
         _messages.value = _messages.value.map { if (it.key == key) f(it) else it }
     }
 
+    /** Runs one CLI subcommand for a secondary pane; returns (ok, text). */
+    suspend fun runPanel(sub: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        if (!SshClient.isConnected()) return@withContext false to "Not connected — open Settings and connect first."
+        val (code, out, err) = SshClient.capture(cmd(Prefs.config, sub))
+        val body = if (code == 0) out else err.ifBlank { out }
+        (code == 0) to body.trim().ifBlank {
+            if (code == 0) "(no output)" else "exit $code"
+        }
+    }
+
     // ------------------------------------------------------------------- probe
 
     suspend fun probe(cfg: ConnConfig): Pair<Boolean, String> = withContext(Dispatchers.IO) {

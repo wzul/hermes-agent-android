@@ -80,10 +80,24 @@ class MainActivity : AppCompatActivity() {
             true
         }
         b.rowCapabilities.setOnClickListener {
-            toast("Capabilities belum di-port ke native — guna webapp dahulu")
+            b.drawer.closeDrawer(GravityCompat.START)
+            startActivity(
+                PanelActivity.intent(
+                    this, "Capabilities",
+                    listOf("Toolsets", "Skills"),
+                    listOf("tools list", "skills list")
+                )
+            )
         }
         b.rowKanban.setOnClickListener {
-            toast("Kanban belum di-port ke native — guna webapp dahulu")
+            b.drawer.closeDrawer(GravityCompat.START)
+            startActivity(
+                PanelActivity.intent(
+                    this, "Kanban",
+                    listOf("Boards", "Tasks"),
+                    listOf("kanban boards", "kanban list")
+                )
+            )
         }
         b.btnSettings.setOnClickListener { openSetup() }
         b.errorBanner.setOnClickListener { openSetup() }
