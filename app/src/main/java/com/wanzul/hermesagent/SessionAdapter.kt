@@ -13,7 +13,8 @@ import com.wanzul.hermesagent.databinding.ItemSessionBinding
  * workspace) with its sessions underneath, newest first.
  */
 class SessionAdapter(
-    private val onClick: (SessionInfo) -> Unit
+    private val onClick: (SessionInfo) -> Unit,
+    private val onLongClick: (SessionInfo) -> Unit = {}
 ) : ListAdapter<SideRow, RecyclerView.ViewHolder>(DIFF) {
 
     class FolderVH(val text: TextView) : RecyclerView.ViewHolder(text)
@@ -39,6 +40,7 @@ class SessionAdapter(
                 h.b.title.text = row.info.title
                 h.b.subtitle.text = row.info.subtitle
                 h.b.root.setOnClickListener { onClick(row.info) }
+                h.b.root.setOnLongClickListener { onLongClick(row.info); true }
             }
         }
     }

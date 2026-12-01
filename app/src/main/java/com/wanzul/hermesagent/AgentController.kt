@@ -434,6 +434,26 @@ object AgentController {
         _messages.value = _messages.value.map { if (it.key == key) f(it) else it }
     }
 
+    fun renameSession(id: String, title: String) {
+        val cfg = Prefs.config
+        scope.launch {
+            runCatching {
+                SshClient.capture(cmd(cfg, "sessions rename ${SshClient.q(id)} ${SshClient.q(title)}"))
+            }.onSuccess { loadSessions() }
+        }
+    }
+
+    fun deleteSession(id: String) {
+        val cfg = Prefs.config
+        scope.launch {
+            runCatching { SshClient.capture(cmd(cfg, "sessions delete --yes ${SshClient.q(id)}")) }
+                .onSuccess {
+                    if (sessionId == id) newSession()
+                    loadSessions()
+                }
+        }
+    }
+
     /** Runs one CLI subcommand for a secondary pane; returns (ok, text). */
     suspend fun runPanel(sub: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         if (!SshClient.isConnected()) return@withContext false to "Not connected — open Settings and connect first."

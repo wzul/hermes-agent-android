@@ -291,6 +291,19 @@
             android:textColor="@color/muted"
             android:textSize="13sp" />
 
+        <TextView
+            android:id="@+id/rowAgentConfig"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:paddingStart="8dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="7dp"
+            android:text="Agent config"
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
+
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"

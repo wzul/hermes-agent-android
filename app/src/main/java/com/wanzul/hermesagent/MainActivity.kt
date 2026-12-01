@@ -51,10 +51,13 @@ class MainActivity : AppCompatActivity() {
         b.messages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         b.messages.adapter = chat
 
-        sessions = SessionAdapter { s ->
-            AgentController.openSession(s.id)
-            b.drawer.closeDrawer(GravityCompat.START)
-        }
+        sessions = SessionAdapter(
+            onClick = { s ->
+                AgentController.openSession(s.id)
+                b.drawer.closeDrawer(GravityCompat.START)
+            },
+            onLongClick = { s -> sessionActions(s) }
+        )
         b.sessionList.layoutManager = LinearLayoutManager(this)
         b.sessionList.adapter = sessions
 
@@ -89,6 +92,16 @@ class MainActivity : AppCompatActivity() {
                 )
             )
         }
+        b.rowAgentConfig.setOnClickListener {
+            b.drawer.closeDrawer(GravityCompat.START)
+            startActivity(
+                PanelActivity.intent(
+                    this, "Agent config",
+                    listOf("Version", "Model", "Config"),
+                    listOf("--version", "config get model.default", "config show")
+                )
+            )
+        }
         b.rowKanban.setOnClickListener {
             b.drawer.closeDrawer(GravityCompat.START)
             startActivity(
@@ -120,6 +133,50 @@ class MainActivity : AppCompatActivity() {
         if (AgentController.link.value != Link.READY) {
             AgentController.connect { ok, msg -> if (!ok) toast(msg) }
         }
+    }
+
+    private fun sessionActions(s: SessionInfo) {
+        val choices = arrayOf("Rename", "Delete", "Cancel")
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(s.title)
+            .setItems(choices) { _, which ->
+                when (which) {
+                    0 -> renameDialog(s)
+                    1 -> confirmDelete(s)
+                }
+            }
+            .show()
+    }
+
+    private fun renameDialog(s: SessionInfo) {
+        val input = android.widget.EditText(this).apply {
+            setText(s.title)
+            setSelection(text.length)
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Rename session")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val title = input.text?.toString()?.trim().orEmpty()
+                if (title.isNotBlank()) {
+                    AgentController.renameSession(s.id, title)
+                    toast("Renamed")
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun confirmDelete(s: SessionInfo) {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Delete session?")
+            .setMessage("${s.title}\n\nThis removes the stored transcript on the host.")
+            .setPositiveButton("Delete") { _, _ ->
+                AgentController.deleteSession(s.id)
+                toast("Deleted")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showTab(bots: Boolean) {
