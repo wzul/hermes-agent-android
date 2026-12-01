@@ -81,7 +81,10 @@ class MainActivity : AppCompatActivity() {
         // SSH turns are non-interactive: Hermes has no human to ask, so approvals never surface here.
         chat = ChatAdapter(
             onApproval = { _, _ -> },
-            onLongPress = { msg -> messageActions(msg) }
+            onLongPress = { msg -> messageActions(msg) },
+            onTap = { msg ->
+                if (msg.kind == MsgKind.USER && msg.state == 2) AgentController.retry(msg.key)
+            }
         )
         b.messages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         b.messages.adapter = chat

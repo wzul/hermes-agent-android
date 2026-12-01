@@ -18,7 +18,8 @@ import io.noties.markwon.Markwon
 
 class ChatAdapter(
     private val onApproval: (UiMsg, String) -> Unit,
-    private val onLongPress: (UiMsg) -> Unit = {}
+    private val onLongPress: (UiMsg) -> Unit = {},
+    private val onTap: (UiMsg) -> Unit = {}
 ) : ListAdapter<UiMsg, RecyclerView.ViewHolder>(DIFF) {
 
     override fun getItemViewType(position: Int): Int = getItem(position).kind.ordinal
@@ -38,6 +39,7 @@ class ChatAdapter(
         when (holder) {
             is UserVH -> {
                 holder.bind(getItem(position))
+                holder.b.root.setOnClickListener { onTap(getItem(position)) }
                 holder.b.root.setOnLongClickListener { onLongPress(getItem(position)); true }
             }
             is AgentVH -> {
@@ -52,7 +54,11 @@ class ChatAdapter(
 
     class UserVH(val b: ItemMsgUserBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(m: UiMsg) {
-            b.text.text = m.text
+            b.text.text = when (m.state) {
+                1 -> m.text + "\n\n⏳ menunggu rangkaian…"
+                2 -> m.text + "\n\n⚠ belum terhantar — tekan untuk cuba lagi"
+                else -> m.text
+            }
         }
     }
 

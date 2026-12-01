@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -57,6 +60,52 @@ object AgentController {
     val loading: StateFlow<Boolean> = _loading
 
     private val historyCache = HashMap<String, List<UiMsg>>()
+
+    private data class PendingTurn(val text: String, val image: String?, val key: Long)
+
+    private val queue = ArrayDeque<PendingTurn>()
+
+    @Volatile
+    private var networkUp = true
+
+    /** Registers a network callback so a failed send is retried when data returns. */
+    fun init(ctx: Context) {
+        runCatching {
+            val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return
+            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    networkUp = true
+                    retryPendingIfIdle()
+                }
+
+                override fun onLost(network: Network) {
+                    networkUp = false
+                }
+            })
+        }
+    }
+
+    fun retryPending() = retryPendingIfIdle()
+
+    private fun retryPendingIfIdle() {
+        if (synchronized(lock) { queue.isEmpty() }) return
+        if (_busy.value) return
+        if (_link.value != Link.READY) {
+            connect { ok, _ -> if (ok) scope.launch { pump() } }
+            return
+        }
+        scope.launch { pump() }
+    }
+
+    /** Sends queued turns one at a time; stops at the first failure so the order holds. */
+    private suspend fun pump() {
+        while (true) {
+            val job = synchronized(lock) { queue.firstOrNull() } ?: return
+            if (_busy.value) return
+            val ok = deliver(job)
+            synchronized(lock) { if (ok) queue.remove(job) else return }
+        }
+    }
     private var nextKey = 1L
     private var assistantKey: Long? = null
     private val runningTools = LinkedHashMap<String, Long>()
@@ -394,67 +443,98 @@ object AgentController {
     // ------------------------------------------------------------------- turns
 
     fun send(text: String, imagePath: String? = null) {
-        if (_link.value != Link.READY) {
-            note("Not connected.")
-            return
-        }
         val body = text.trim()
         if (body.isEmpty() || _busy.value) return
-        val cfg = Prefs.config
 
+        val key: Long
         synchronized(lock) {
+            key = nextKey++
             val list = _messages.value.toMutableList()
-            list.add(UiMsg(nextKey++, MsgKind.USER, text = body))
+            list.add(UiMsg(key, MsgKind.USER, text = body, state = 1))
             _messages.value = list
             assistantKey = null
             runningTools.clear()
             stderrTail.clear()
         }
+        synchronized(lock) { queue.add(PendingTurn(body, imagePath, key)) }
+        scope.launch { pump() }
+    }
+
+    fun retry(key: Long) {
+        if (_busy.value) return
+        val queued = synchronized(lock) { queue.any { it.key == key } }
+        if (!queued) return
+        scope.launch { pump() }
+    }
+
+    /**
+     * One attempt at the queued turn. A send that dies offline leaves the message in
+     * the thread marked as unsent and keeps the job queued; the network callback (or a
+     * tap on the bubble) calls back in here.
+     */
+    private suspend fun deliver(job: PendingTurn): Boolean {
+        if (_busy.value) return
+        val cfg = Prefs.config
         _busy.value = true
 
-        // NOTE: `--image` is refused by the headless CLI ("Unsupported gateway CLI
-        // options: --image … use hermes --tui or the Desktop app"), so an attachment is
-        // uploaded with SFTP and handed to the agent's own vision tool by path instead.
         var args = "chat --format stream-json --oneshot --query-file -"
         sessionId?.let { args += " --resume ${SshClient.q(it)}" }
         if (cfg.workdir.isNotBlank()) args += " --in ${SshClient.q(cfg.workdir)}"
         val command = cmd(cfg, args)
+        val prompt = if (job.image.isNullOrBlank()) job.text
+        else "[attached image: ${job.image} — inspect it with vision_analyze]\n\n${job.text}"
 
-        scope.launch {
-            var exit = -1
-            try {
-                val prompt = if (imagePath.isNullOrBlank()) body
-                else "[attached image: $imagePath — inspect it with vision_analyze]\n\n$body"
-                exit = SshClient.exec(
-                    command,
-                    stdin = prompt,
-                    onOut = { line -> if (line.isNotBlank()) handleLine(line) },
-                    onErr = { line ->
-                        synchronized(lock) {
-                            stderrTail.addLast(line)
-                            while (stderrTail.size > 8) stderrTail.removeFirst()
-                        }
+        var sent = false
+        try {
+            if (!SshClient.isConnected()) {
+                val outcome = SshClient.connect(cfg)
+                if (!outcome.ok) throw IllegalStateException(outcome.message)
+                _link.value = Link.READY
+            }
+            mark(job.key, 1)
+            val exit = SshClient.exec(
+                command,
+                stdin = prompt,
+                onOut = { line -> if (line.isNotBlank()) handleLine(line) },
+                onErr = { line ->
+                    synchronized(lock) {
+                        stderrTail.addLast(line)
+                        while (stderrTail.size > 8) stderrTail.removeFirst()
                     }
-                )
-            } catch (e: Exception) {
-                note("ssh error: ${e.message}")
-            } finally {
-                synchronized(lock) {
-                    assistantKey?.let { k -> update(k) { it.copy(streaming = false) } }
-                    assistantKey = null
-                    runningTools.clear()
                 }
-                if (exit != 0 && exit != -1) {
-                    val tail = synchronized(lock) { stderrTail.toList() }
-                        .filter { !it.startsWith("Session:") && !it.startsWith("session_id:") }
-                        .takeLast(3)
-                        .joinToString("\n")
-                    note("hermes exited $exit" + if (tail.isBlank()) "" else "\n$tail")
-                }
-                _busy.value = false
+            )
+            sent = exit == 0 || exit == -1
+            if (exit != 0 && exit != -1) {
+                val tail = synchronized(lock) { stderrTail.toList() }
+                    .filter { !it.startsWith("Session:") && !it.startsWith("session_id:") }
+                    .takeLast(2).joinToString("\n")
+                note("hermes exited $exit" + if (tail.isBlank()) "" else "\n$tail")
+            }
+        } catch (e: Exception) {
+            // Keep it queued: the message stays visible as unsent.
+            sent = false
+            note(if (networkUp) "send failed: ${e.message}" else "offline — message queued")
+        } finally {
+            synchronized(lock) {
+                assistantKey?.let { k -> update(k) { it.copy(streaming = false) } }
+                assistantKey = null
+                runningTools.clear()
+            }
+            _busy.value = false
+            if (sent) {
+                mark(job.key, 0)
                 sessionId?.let { historyCache.remove(cacheKey(it)) }
                 loadSessions()
+            } else {
+                mark(job.key, 2)
             }
+        }
+        return sent
+    }
+
+    private fun mark(key: Long, state: Int) {
+        synchronized(lock) {
+            update(key) { it.copy(state = state) }
         }
     }
 
