@@ -2,7 +2,7 @@
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:fontFamily="@font/jetbrains_mono_variable"
+    android:fontFamily="monospace"
     android:letterSpacing="0.1"
     android:paddingStart="10dp"
     android:paddingTop="16dp"

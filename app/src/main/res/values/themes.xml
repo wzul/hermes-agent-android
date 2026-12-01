@@ -11,15 +11,15 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:textColorPrimary">@color/text</item>
-        <item name="android:fontFamily">@font/hanken_grotesk_variable</item>
+        
     </style>
 
     <style name="Mono" parent="android:Widget.TextView">
-        <item name="android:fontFamily">@font/jetbrains_mono_variable</item>
+        <item name="android:fontFamily">monospace</item>
     </style>
 
     <style name="RoleLabel">
-        <item name="android:fontFamily">@font/jetbrains_mono_variable</item>
+        <item name="android:fontFamily">monospace</item>
         <item name="android:textSize">10sp</item>
         <item name="android:textColor">@color/ink3</item>
         <item name="android:letterSpacing">0.08</item>

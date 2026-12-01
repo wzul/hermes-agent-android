@@ -11,7 +11,7 @@
         android:id="@+id/toolIcon"
         android:layout_width="12dp"
         android:layout_height="wrap_content"
-        android:fontFamily="@font/jetbrains_mono_variable"
+        android:fontFamily="monospace"
         android:text="•"
         android:textColor="@color/ink3"
         android:textSize="9sp" />
@@ -28,7 +28,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:fontFamily="@font/jetbrains_mono_variable"
+            android:fontFamily="monospace"
             android:maxLines="1"
             android:textColor="@color/text"
             android:textSize="12sp" />
@@ -38,7 +38,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:fontFamily="@font/jetbrains_mono_variable"
+            android:fontFamily="monospace"
             android:maxLines="2"
             android:textColor="@color/ink3"
             android:textSize="11sp" />
