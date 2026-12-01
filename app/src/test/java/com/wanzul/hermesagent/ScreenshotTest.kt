@@ -88,7 +88,7 @@ class ScreenshotTest {
         val app = ApplicationProvider.getApplicationContext<App>()
         val ctx = ContextThemeWrapper(app, R.style.Theme_Hermes)
         val b = ActivityMainBinding.inflate(LayoutInflater.from(ctx))
-        val adapter = SessionAdapter { }
+        val adapter = SessionAdapter(onClick = { })
         b.sessionList.layoutManager = LinearLayoutManager(ctx)
         b.sessionList.adapter = adapter
         adapter.submitList(
