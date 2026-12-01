@@ -153,8 +153,17 @@ object AgentController {
             val id = line.trim().split(Regex("\\s+")).lastOrNull() ?: continue
             if (id.length < 6 || id.contains(" ")) continue
             val title = parts.firstOrNull()?.trim().orEmpty().ifBlank { id }
+            val workspace = parts.getOrNull(1)?.trim().orEmpty()
             val whenText = parts.getOrNull(2)?.trim().orEmpty()
-            out.add(SessionInfo(id, title, whenText, 0.0))
+            out.add(
+                SessionInfo(
+                    id = id,
+                    title = title,
+                    subtitle = whenText.ifBlank { "session" },
+                    lastActive = 0.0,
+                    group = workspace.ifBlank { "sessions" }
+                )
+            )
         }
         return out
     }

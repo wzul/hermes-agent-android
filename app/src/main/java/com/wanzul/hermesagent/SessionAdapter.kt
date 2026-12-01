@@ -2,38 +2,70 @@ package com.wanzul.hermesagent
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.wanzul.hermesagent.databinding.ItemSessionBinding
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
+/**
+ * The sidebar mirrors the desktop/webapp list: folder headers (the session's
+ * workspace) with its sessions underneath, newest first.
+ */
 class SessionAdapter(
     private val onClick: (SessionInfo) -> Unit
-) : ListAdapter<SessionInfo, SessionAdapter.VH>(DIFF) {
+) : ListAdapter<SideRow, RecyclerView.ViewHolder>(DIFF) {
 
-    class VH(val b: ItemSessionBinding) : RecyclerView.ViewHolder(b.root)
+    class FolderVH(val text: TextView) : RecyclerView.ViewHolder(text)
+    class RowVH(val b: ItemSessionBinding) : RecyclerView.ViewHolder(b.root)
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
-        VH(ItemSessionBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+    override fun getItemViewType(position: Int): Int =
+        if (getItem(position) is SideRow.Header) 0 else 1
 
-    override fun onBindViewHolder(holder: VH, position: Int) {
-        val s = getItem(position)
-        holder.b.title.text = s.title
-        val whenText = if (s.lastActive > 0) {
-            SimpleDateFormat("dd MMM HH:mm", Locale.getDefault()).format(Date((s.lastActive * 1000).toLong()))
-        } else ""
-        holder.b.subtitle.text = listOf(s.subtitle, whenText).filter { it.isNotBlank() }.joinToString(" · ")
-        holder.b.root.setOnClickListener { onClick(s) }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == 0) {
+            FolderVH(inflater.inflate(R.layout.item_session_folder, parent, false) as TextView)
+        } else {
+            RowVH(ItemSessionBinding.inflate(inflater, parent, false))
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val row = getItem(position)) {
+            is SideRow.Header -> (holder as FolderVH).text.text = row.title
+            is SideRow.Session -> {
+                val h = holder as RowVH
+                h.b.title.text = row.info.title
+                h.b.subtitle.text = row.info.subtitle
+                h.b.root.setOnClickListener { onClick(row.info) }
+            }
+        }
     }
 
     companion object {
-        private val DIFF = object : DiffUtil.ItemCallback<SessionInfo>() {
-            override fun areItemsTheSame(a: SessionInfo, b: SessionInfo) = a.id == b.id
-            override fun areContentsTheSame(a: SessionInfo, b: SessionInfo) =
-                a.title == b.title && a.subtitle == b.subtitle
+        fun build(sessions: List<SessionInfo>): List<SideRow> {
+            val out = ArrayList<SideRow>()
+            var current: String? = null
+            for (s in sessions) {
+                val group = s.group.ifBlank { "Sessions" }.uppercase()
+                if (group != current) {
+                    current = group
+                    out.add(SideRow.Header(group))
+                }
+                out.add(SideRow.Session(s))
+            }
+            return out
+        }
+
+        private val DIFF = object : DiffUtil.ItemCallback<SideRow>() {
+            override fun areItemsTheSame(a: SideRow, b: SideRow): Boolean = when {
+                a is SideRow.Header && b is SideRow.Header -> a.title == b.title
+                a is SideRow.Session && b is SideRow.Session -> a.info.id == b.info.id
+                else -> false
+            }
+
+            override fun areContentsTheSame(a: SideRow, b: SideRow): Boolean = a == b
         }
     }
 }

@@ -57,10 +57,19 @@ class MainActivity : AppCompatActivity() {
         b.sessionList.layoutManager = LinearLayoutManager(this)
         b.sessionList.adapter = sessions
 
-        b.btnNew.setOnClickListener {
+        b.rowNewSession.setOnClickListener {
             AgentController.newSession()
             b.drawer.closeDrawer(GravityCompat.START)
             b.input.requestFocus()
+        }
+        b.tabBots.setOnClickListener {
+            toast("Bots tab belum di-port ke native — guna webapp dahulu")
+        }
+        b.rowCapabilities.setOnClickListener {
+            toast("Capabilities belum di-port ke native — guna webapp dahulu")
+        }
+        b.rowKanban.setOnClickListener {
+            toast("Kanban belum di-port ke native — guna webapp dahulu")
         }
         b.btnSettings.setOnClickListener { openSetup() }
         b.errorBanner.setOnClickListener { openSetup() }
@@ -129,7 +138,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 launch {
-                    AgentController.sessions.collect { sessions.submitList(it) }
+                    AgentController.sessions.collect { sessions.submitList(SessionAdapter.build(it)) }
                 }
                 launch {
                     AgentController.link.collect { link ->

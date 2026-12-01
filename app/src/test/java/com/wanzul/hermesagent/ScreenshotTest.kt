@@ -84,6 +84,36 @@ class ScreenshotTest {
     }
 
     @Test
+    fun sidebarScreen() {
+        val app = ApplicationProvider.getApplicationContext<App>()
+        val ctx = ContextThemeWrapper(app, R.style.Theme_Hermes)
+        val b = ActivityMainBinding.inflate(LayoutInflater.from(ctx))
+        val adapter = SessionAdapter { }
+        b.sessionList.layoutManager = LinearLayoutManager(ctx)
+        b.sessionList.adapter = adapter
+        adapter.submitList(
+            SessionAdapter.build(
+                listOf(
+                    SessionInfo("local-1", "Compile Hermes agent as native Android", "7h ago", 0.0, "CHIP"),
+                    SessionInfo("local-2", "CHIP - MCP Project", "1d ago", 0.0, "CHIP"),
+                    SessionInfo("local-3", "CHIP - Plugin Dev", "2d ago", 0.0, "CHIP"),
+                    SessionInfo("local-4", "JomForm checkout rounding", "5d ago", 0.0, "JOMFORM"),
+                    SessionInfo("local-5", "Semak transaksi Dhiya Irdina", "17d ago", 0.0, "JOMFORM")
+                )
+            )
+        )
+        val drawer = b.root as androidx.drawerlayout.widget.DrawerLayout
+        drawer.openDrawer(androidx.core.view.GravityCompat.START)
+        b.root.measure(
+            View.MeasureSpec.makeMeasureSpec(411 * 2, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(891 * 2, View.MeasureSpec.EXACTLY)
+        )
+        b.root.layout(0, 0, 411 * 2, 891 * 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        render(b.root, "sidebar")
+    }
+
+    @Test
     fun setupScreen() {
         val app = ApplicationProvider.getApplicationContext<App>()
         val ctx = ContextThemeWrapper(app, R.style.Theme_Hermes)

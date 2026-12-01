@@ -19,7 +19,14 @@ data class SessionInfo(
     val id: String,
     val title: String,
     val subtitle: String,
-    val lastActive: Double
+    val lastActive: Double,
+    /** Workspace the CLI reports for this session — used as the sidebar folder. */
+    val group: String = ""
 )
 
 enum class Link { DISCONNECTED, CONNECTING, READY, ERROR }
+/** Sidebar rows: a folder header, or one session under it. */
+sealed class SideRow {
+    data class Header(val title: String) : SideRow()
+    data class Session(val info: SessionInfo) : SideRow()
+}
