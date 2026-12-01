@@ -37,6 +37,28 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
+      - name: Signing keystore
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS_VAL: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for v in "$KS_PASS" "$KEY_ALIAS_VAL" "$KEY_PASS"; do
+            [ -n "$v" ] && echo "::add-mask::$v"
+          done
+          if [ -z "$KS_B64" ]; then
+            echo "No keystore secret; falling back to the default debug key (updates will not install over a differently-signed build)."
+            exit 0
+          fi
+          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/hermes.jks"
+          {
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/hermes.jks"
+            echo "KEYSTORE_PASSWORD=$KS_PASS"
+            echo "KEY_ALIAS=$KEY_ALIAS_VAL"
+            echo "KEY_PASSWORD=$KEY_PASS"
+          } >> "$GITHUB_ENV"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 

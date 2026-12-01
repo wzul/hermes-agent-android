@@ -2,6 +2,10 @@ plugins {
     id("com.android.application")
 }
 
+// A stable signing identity, supplied by CI. Without it every run generated a fresh
+// debug key, so an update could not be installed over the previous APK.
+val stableKeystore = System.getenv("KEYSTORE_PATH")
+
 android {
     namespace = "com.wanzul.hermesagent"
     // Android 17 (API 37) and above only, by request: 37 is both the compile and
@@ -16,11 +20,24 @@ android {
         versionName = "0.16.0"
     }
 
+    signingConfigs {
+        if (stableKeystore != null) {
+            create("stable") {
+                storeFile = file(stableKeystore)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName(if (stableKeystore != null) "stable" else "debug")
         }
         release {
+            signingConfig = signingConfigs.findByName(if (stableKeystore != null) "stable" else "debug")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
