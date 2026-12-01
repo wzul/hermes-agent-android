@@ -280,7 +280,7 @@ object AgentController {
 
     // ------------------------------------------------------------------- turns
 
-    fun send(text: String) {
+    fun send(text: String, imagePath: String? = null) {
         if (_link.value != Link.READY) {
             note("Not connected.")
             return
@@ -300,6 +300,7 @@ object AgentController {
         _busy.value = true
 
         var args = "chat --format stream-json --oneshot --query-file -"
+        if (!imagePath.isNullOrBlank()) args += " --image ${SshClient.q(imagePath)}"
         sessionId?.let { args += " --resume ${SshClient.q(it)}" }
         if (cfg.workdir.isNotBlank()) args += " --in ${SshClient.q(cfg.workdir)}"
         val command = cmd(cfg, args)
@@ -432,6 +433,17 @@ object AgentController {
 
     private inline fun update(key: Long, crossinline f: (UiMsg) -> UiMsg) {
         _messages.value = _messages.value.map { if (it.key == key) f(it) else it }
+    }
+
+    fun uploadAttachment(bytes: ByteArray, name: String): String = SshClient.upload(bytes, name)
+
+    fun pinSession(id: String, pinned: Boolean) {
+        val cfg = Prefs.config
+        scope.launch {
+            val verb = if (pinned) "pin" else "unpin"
+            runCatching { SshClient.capture(cmd(cfg, "sessions $verb ${SshClient.q(id)}")) }
+                .onSuccess { loadSessions() }
+        }
     }
 
     fun renameSession(id: String, title: String) {

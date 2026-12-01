@@ -17,7 +17,8 @@ import com.wanzul.hermesagent.databinding.ItemMsgUserBinding
 import io.noties.markwon.Markwon
 
 class ChatAdapter(
-    private val onApproval: (UiMsg, String) -> Unit
+    private val onApproval: (UiMsg, String) -> Unit,
+    private val onLongPress: (UiMsg) -> Unit = {}
 ) : ListAdapter<UiMsg, RecyclerView.ViewHolder>(DIFF) {
 
     override fun getItemViewType(position: Int): Int = getItem(position).kind.ordinal
@@ -35,8 +36,14 @@ class ChatAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (holder) {
-            is UserVH -> holder.bind(getItem(position))
-            is AgentVH -> holder.bind(getItem(position))
+            is UserVH -> {
+                holder.bind(getItem(position))
+                holder.b.root.setOnLongClickListener { onLongPress(getItem(position)); true }
+            }
+            is AgentVH -> {
+                holder.bind(getItem(position))
+                holder.b.text.setOnLongClickListener { onLongPress(getItem(position)); true }
+            }
             is ToolVH -> holder.bind(getItem(position))
             is NoteVH -> holder.bind(getItem(position))
             is ApprovalVH -> holder.bind(getItem(position), onApproval)

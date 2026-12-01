@@ -53,7 +53,7 @@ class ScreenshotTest {
         b.linkDot.setTextColor(android.graphics.Color.parseColor("#4CAF50"))
         b.emptyState.visibility = View.GONE
 
-        val adapter = ChatAdapter { _, _ -> }
+        val adapter = ChatAdapter(onApproval = { _, _ -> })
         b.messages.layoutManager = LinearLayoutManager(ctx).apply { stackFromEnd = true }
         b.messages.adapter = adapter
         adapter.submitList(

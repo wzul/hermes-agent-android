@@ -2,6 +2,7 @@ package com.wanzul.hermesagent
 
 import android.util.Base64
 import com.jcraft.jsch.ChannelExec
+import com.jcraft.jsch.ChannelSftp
 import com.jcraft.jsch.HostKey
 import com.jcraft.jsch.HostKeyRepository
 import com.jcraft.jsch.JSch
@@ -244,6 +245,24 @@ object SshClient {
         val err = StringBuilder()
         val code = exec(command, stdin, onOut = { out.appendLine(it) }, onErr = { err.appendLine(it) })
         return Triple(code, out.toString(), err.toString())
+    }
+
+    /** Uploads bytes over the same SSH connection; returns the remote path. */
+    fun upload(bytes: ByteArray, fileName: String): String {
+        val s = session ?: throw IllegalStateException("SSH is not connected")
+        if (!s.isConnected) throw IllegalStateException("SSH session dropped")
+        val safe = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(60).ifBlank { "upload" }
+        val dir = "/tmp/hermes-uploads"
+        val remote = "$dir/${System.currentTimeMillis()}-$safe"
+        val sftp = s.openChannel("sftp") as ChannelSftp
+        sftp.connect(15_000)
+        try {
+            runCatching { sftp.mkdir(dir) }
+            sftp.put(ByteArrayInputStream(bytes), remote)
+        } finally {
+            runCatching { sftp.disconnect() }
+        }
+        return remote
     }
 
     /** POSIX-quotes a value for a remote shell. */

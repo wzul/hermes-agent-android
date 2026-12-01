@@ -18,6 +18,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.wanzul.hermesagent.databinding.ActivityMainBinding
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
@@ -25,11 +26,42 @@ class MainActivity : AppCompatActivity() {
     private lateinit var chat: ChatAdapter
     private lateinit var sessions: SessionAdapter
     private lateinit var bots: BotAdapter
+    private var pendingImage: String? = null
+    private var pendingImageName: String? = null
     private var lastCount = 0
 
     private val notifPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
+
+    private val pickImage = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val name = queryName(uri) ?: "image"
+        b.attachmentChip.text = "uploading $name…"
+        b.attachmentChip.visibility = android.view.View.VISIBLE
+        lifecycleScope.launch {
+            val uploaded = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("could not read the file")
+                    AgentController.uploadAttachment(bytes, name)
+                }
+            }
+            uploaded.onSuccess { path ->
+                pendingImage = path
+                pendingImageName = name
+                b.attachmentChip.text = "🖼 $name  ✕"
+                b.attachmentChip.visibility = android.view.View.VISIBLE
+            }.onFailure {
+                pendingImage = null
+                pendingImageName = null
+                b.attachmentChip.visibility = android.view.View.GONE
+                toast("Upload failed: ${it.message}")
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,7 +79,10 @@ class MainActivity : AppCompatActivity() {
         b.modelChip.text = "connecting…"
 
         // SSH turns are non-interactive: Hermes has no human to ask, so approvals never surface here.
-        chat = ChatAdapter { _, _ -> }
+        chat = ChatAdapter(
+            onApproval = { _, _ -> },
+            onLongPress = { msg -> messageActions(msg) }
+        )
         b.messages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         b.messages.adapter = chat
 
@@ -88,7 +123,9 @@ class MainActivity : AppCompatActivity() {
                 PanelActivity.intent(
                     this, "Capabilities",
                     listOf("Toolsets", "Skills"),
-                    listOf("tools list", "skills list")
+                    listOf("tools list", "skills list"),
+                    listOf("Enable toolset", "Disable toolset"),
+                    listOf("tools enable %s", "tools disable %s")
                 )
             )
         }
@@ -98,7 +135,9 @@ class MainActivity : AppCompatActivity() {
                 PanelActivity.intent(
                     this, "Agent config",
                     listOf("Version", "Model", "Config"),
-                    listOf("--version", "config get model.default", "config show")
+                    listOf("--version", "config get model.default", "config show"),
+                    listOf("Set model"),
+                    listOf("config set model.default %s")
                 )
             )
         }
@@ -108,7 +147,9 @@ class MainActivity : AppCompatActivity() {
                 PanelActivity.intent(
                     this, "Kanban",
                     listOf("Boards", "Tasks"),
-                    listOf("kanban boards", "kanban list")
+                    listOf("kanban boards", "kanban list"),
+                    listOf("Claim task", "Complete task", "Comment"),
+                    listOf("kanban claim %s", "kanban complete %s", "kanban comment %s %s2")
                 )
             )
         }
@@ -119,6 +160,12 @@ class MainActivity : AppCompatActivity() {
             AgentController.connect { ok, msg -> toast(if (ok) "Connected" else msg) }
         }
 
+        b.btnAttach.setOnClickListener { pickImage.launch(arrayOf("image/*")) }
+        b.attachmentChip.setOnClickListener {
+            pendingImage = null
+            pendingImageName = null
+            b.attachmentChip.visibility = android.view.View.GONE
+        }
         b.btnSend.setOnClickListener {
             if (AgentController.busy.value) AgentController.stop() else submit()
         }
@@ -135,14 +182,52 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun messageActions(msg: UiMsg) {
+        val items = if (msg.kind == MsgKind.USER) {
+            arrayOf("Copy", "Edit & resend", "Cancel")
+        } else {
+            arrayOf("Copy", "Cancel")
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setItems(items) { _, which ->
+                when (items[which]) {
+                    "Copy" -> {
+                        val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                            as android.content.ClipboardManager
+                        cm.setPrimaryClip(
+                            android.content.ClipData.newPlainText("Hermes", msg.text)
+                        )
+                        toast("Copied")
+                    }
+                    "Edit & resend" -> {
+                        b.input.setText(msg.text)
+                        b.input.setSelection(msg.text.length)
+                        b.input.requestFocus()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun queryName(uri: android.net.Uri): String? {
+        val cursor = contentResolver.query(uri, null, null, null, null) ?: return null
+        cursor.use {
+            val idx = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && it.moveToFirst()) return it.getString(idx)
+        }
+        return null
+    }
+
     private fun sessionActions(s: SessionInfo) {
-        val choices = arrayOf("Rename", "Delete", "Cancel")
+        val choices = arrayOf("Rename", "Pin", "Unpin", "Delete", "Cancel")
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(s.title)
             .setItems(choices) { _, which ->
                 when (which) {
                     0 -> renameDialog(s)
-                    1 -> confirmDelete(s)
+                    1 -> { AgentController.pinSession(s.id, true); toast("Pinned") }
+                    2 -> { AgentController.pinSession(s.id, false); toast("Unpinned") }
+                    3 -> confirmDelete(s)
                 }
             }
             .show()
@@ -201,7 +286,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
         b.input.setText("")
-        AgentController.send(text)
+        AgentController.send(text, pendingImage)
+        pendingImage = null
+        pendingImageName = null
+        b.attachmentChip.visibility = android.view.View.GONE
     }
 
     private fun openSetup() {
