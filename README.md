@@ -130,6 +130,15 @@ Kotlin, no `kotlin-android` plugin), Gradle 9.9.3, JDK 21.
    exports its transcript and resumes it on the next message. While a turn
    runs a foreground notification keeps the process (and the run) alive.
 
+## Signing
+
+CI signs with one stable key from repository secrets
+(`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+`ANDROID_KEY_PASSWORD`), so a new APK installs over the previous one. Earlier
+builds used the runner's throwaway debug key, which is why the first install of
+a stably-signed build still needs one uninstall. Keep a copy of that keystore:
+losing it means no future update can be installed over the app.
+
 ## Verified
 
 - `./gradlew assembleDebug` → BUILD SUCCESSFUL (`0.2.0`, debug APK).
