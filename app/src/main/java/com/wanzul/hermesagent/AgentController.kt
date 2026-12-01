@@ -41,6 +41,14 @@ object AgentController {
     private val _model = MutableStateFlow("")
     val model: StateFlow<String> = _model
 
+    private val _profiles = MutableStateFlow<List<ProfileInfo>>(emptyList())
+    val profiles: StateFlow<List<ProfileInfo>> = _profiles
+
+    /** Non-null when the next turns run as `hermes -p <profile>` — a "bot". */
+    @Volatile
+    var activeProfile: String? = null
+        private set
+
     @Volatile
     var sessionId: String? = null
         private set
@@ -91,6 +99,7 @@ object AgentController {
                     if (SshClient.justPinned) append("\n(pinned on this connect — verify it)")
                 }
                 onResult?.invoke(true, "Connected")
+                loadProfiles()
                 loadSessions()
                 resumeLast()
             } catch (e: Exception) {
@@ -125,7 +134,8 @@ object AgentController {
 
     private fun cmd(cfg: ConnConfig, sub: String): String {
         val bin = cfg.hermesBin.ifBlank { "hermes" }
-        return "${SshClient.q(bin)} $sub"
+        val profile = activeProfile?.let { " -p ${SshClient.q(it)}" } ?: ""
+        return "${SshClient.q(bin)}$profile $sub"
     }
 
     // ---------------------------------------------------------------- sessions
@@ -139,6 +149,49 @@ object AgentController {
                 parseSessionList(out)
             }.onSuccess { _sessions.value = it }
         }
+    }
+
+    fun loadProfiles() {
+        val cfg = Prefs.config
+        scope.launch {
+            runCatching {
+                val (code, out, err) = SshClient.capture(cmd(cfg, "profile list"))
+                if (code != 0) throw IllegalStateException(err.take(300).ifBlank { "exit $code" })
+                parseProfiles(out)
+            }.onSuccess { _profiles.value = it }
+        }
+    }
+
+    private fun parseProfiles(text: String): List<ProfileInfo> {
+        val out = ArrayList<ProfileInfo>()
+        for (raw in text.lines()) {
+            val line = raw.trimEnd()
+            if (line.isBlank() || line.contains("Profile ") || line.startsWith("─")) continue
+            val parts = line.trim().split(Regex("\\s{2,}")).filter { it.isNotBlank() }
+            if (parts.size < 2) continue
+            val name = parts[0].removePrefix("◆").trim()
+            if (name.isBlank()) continue
+            out.add(
+                ProfileInfo(
+                    name = name,
+                    model = parts.getOrNull(1)?.trim().orEmpty(),
+                    running = line.contains("running")
+                )
+            )
+        }
+        return out
+    }
+
+    fun openBot(profile: ProfileInfo) {
+        activeProfile = profile.name
+        newSession()
+        loadSessions()
+    }
+
+    fun useDefaultAgent() {
+        activeProfile = null
+        newSession()
+        loadSessions()
     }
 
     private fun parseSessionList(text: String): List<SessionInfo> {

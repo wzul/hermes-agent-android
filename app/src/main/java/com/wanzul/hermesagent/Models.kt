@@ -30,3 +30,11 @@ sealed class SideRow {
     data class Header(val title: String) : SideRow()
     data class Session(val info: SessionInfo) : SideRow()
 }
+/** One row of `hermes profile list` — the webapp's Bots roster. */
+data class ProfileInfo(
+    val name: String,
+    val model: String,
+    val running: Boolean
+) {
+    val label: String get() = name.replace("---", " · ").replace('-', ' ')
+}

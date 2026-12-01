@@ -24,6 +24,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var b: ActivityMainBinding
     private lateinit var chat: ChatAdapter
     private lateinit var sessions: SessionAdapter
+    private lateinit var bots: BotAdapter
     private var lastCount = 0
 
     private val notifPermission = registerForActivityResult(
@@ -57,13 +58,26 @@ class MainActivity : AppCompatActivity() {
         b.sessionList.layoutManager = LinearLayoutManager(this)
         b.sessionList.adapter = sessions
 
+        bots = BotAdapter { profile ->
+            AgentController.openBot(profile)
+            b.drawer.closeDrawer(GravityCompat.START)
+            toast("Bot: ${profile.name}")
+        }
+        b.botList.layoutManager = LinearLayoutManager(this)
+        b.botList.adapter = bots
+
         b.rowNewSession.setOnClickListener {
             AgentController.newSession()
             b.drawer.closeDrawer(GravityCompat.START)
             b.input.requestFocus()
         }
-        b.tabBots.setOnClickListener {
-            toast("Bots tab belum di-port ke native — guna webapp dahulu")
+        b.tabBots.setOnClickListener { showTab(bots = true) }
+        b.tabSessions.setOnClickListener { showTab(bots = false) }
+        b.tabBots.setOnLongClickListener {
+            AgentController.useDefaultAgent()
+            showTab(bots = false)
+            toast("Kembali ke default agent")
+            true
         }
         b.rowCapabilities.setOnClickListener {
             toast("Capabilities belum di-port ke native — guna webapp dahulu")
@@ -92,6 +106,18 @@ class MainActivity : AppCompatActivity() {
         if (AgentController.link.value != Link.READY) {
             AgentController.connect { ok, msg -> if (!ok) toast(msg) }
         }
+    }
+
+    private fun showTab(bots: Boolean) {
+        b.sessionList.visibility = if (bots) android.view.View.GONE else android.view.View.VISIBLE
+        b.botList.visibility = if (bots) android.view.View.VISIBLE else android.view.View.GONE
+        b.tabBots.setTextColor(
+            ContextCompat.getColor(this, if (bots) R.color.text else R.color.muted)
+        )
+        b.tabSessions.setTextColor(
+            ContextCompat.getColor(this, if (bots) R.color.muted else R.color.text)
+        )
+        if (bots && AgentController.profiles.value.isEmpty()) AgentController.loadProfiles()
     }
 
     private fun submit() {
@@ -139,6 +165,9 @@ class MainActivity : AppCompatActivity() {
                 }
                 launch {
                     AgentController.sessions.collect { sessions.submitList(SessionAdapter.build(it)) }
+                }
+                launch {
+                    AgentController.profiles.collect { bots.submitList(it) }
                 }
                 launch {
                     AgentController.link.collect { link ->

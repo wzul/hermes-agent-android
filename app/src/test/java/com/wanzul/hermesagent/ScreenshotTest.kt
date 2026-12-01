@@ -114,6 +114,41 @@ class ScreenshotTest {
     }
 
     @Test
+    fun botsScreen() {
+        val app = ApplicationProvider.getApplicationContext<App>()
+        val ctx = ContextThemeWrapper(app, R.style.Theme_Hermes)
+        val b = ActivityMainBinding.inflate(LayoutInflater.from(ctx))
+        val adapter = BotAdapter { }
+        b.botList.layoutManager = LinearLayoutManager(ctx)
+        b.botList.adapter = adapter
+        b.sessionList.visibility = View.GONE
+        b.botList.visibility = View.VISIBLE
+        b.tabBots.setTextColor(android.graphics.Color.parseColor("#FFF8DC"))
+        b.tabSessions.setTextColor(android.graphics.Color.parseColor("#9AA0B5"))
+        adapter.submitList(
+            listOf(
+                ProfileInfo("default", "deepseek-v4.1-flash", true),
+                ProfileInfo("chip", "deepseek-v4.1-flash", true),
+                ProfileInfo("chip---cos", "deepseek-v4.1-flash", true),
+                ProfileInfo("chip---plugin-development", "deepseek-v4.1-flash", true),
+                ProfileInfo("jf-dev", "deepseek-v4.1-flash", true),
+                ProfileInfo("jf-merger", "deepseek-v4.1-flash", true),
+                ProfileInfo("jomform", "deepseek-v4.1-flash", true),
+                ProfileInfo("wphost", "deepseek-v4.1-flash", false)
+            )
+        )
+        val drawer = b.root as androidx.drawerlayout.widget.DrawerLayout
+        drawer.openDrawer(androidx.core.view.GravityCompat.START)
+        b.root.measure(
+            View.MeasureSpec.makeMeasureSpec(411 * 2, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(891 * 2, View.MeasureSpec.EXACTLY)
+        )
+        b.root.layout(0, 0, 411 * 2, 891 * 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        render(b.root, "bots")
+    }
+
+    @Test
     fun setupScreen() {
         val app = ApplicationProvider.getApplicationContext<App>()
         val ctx = ContextThemeWrapper(app, R.style.Theme_Hermes)
