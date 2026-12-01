@@ -1,18 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Hermes dark seeds, taken from the shipped TUI theme (ui-tui/src/theme.ts,
-         DARK_SEEDS) so the app matches the agent's own identity. -->
-    <color name="bg">#101014</color>
-    <color name="surface">#1A1A2E</color>
-    <color name="surface2">#333355</color>
-    <color name="gold">#FFBF00</color>
-    <color name="gold_primary">#FFD700</color>
-    <color name="onGold">#101014</color>
-    <color name="text">#FFF8DC</color>
-    <color name="muted">#9AA0B5</color>
-    <color name="green">#4CAF50</color>
-    <color name="red">#EF5350</color>
-    <color name="bronze">#CD7F32</color>
-    <color name="divider">#33CD7F32</color>
-    <color name="selection">#3A3A55</color>
+    <!-- OcColors (dark) from the "Plain" design system in
+         soul99soul-glitch/opencode-android: warm near-black surfaces, one green
+         accent, light user bubble, hairlines instead of cards. -->
+    <color name="bg">#161512</color>
+    <color name="surface">#1C1B17</color>
+    <color name="surface2">#211F1A</color>
+    <color name="raised">#23211C</color>
+    <color name="text">#ECE8DF</color>
+    <color name="muted">#A8A298</color>
+    <color name="ink3">#756F64</color>
+    <color name="bronze">#3A362E</color>
+    <color name="divider">#2E2B25</color>
+    <color name="codeBg">#211F1A</color>
+    <color name="gold">#4E8A60</color>
+    <color name="gold_primary">#5E9C6E</color>
+    <color name="onGold">#FFFFFF</color>
+    <color name="green">#5E9C6E</color>
+    <color name="red">#C1584F</color>
+    <color name="userBg">#ECE8DF</color>
+    <color name="userInk">#1B1A17</color>
+    <color name="selection">#2E2B25</color>
 </resources>

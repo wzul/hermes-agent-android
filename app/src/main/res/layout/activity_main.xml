@@ -15,13 +15,16 @@
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
+            android:layout_height="52dp"
             android:background="@color/bg"
-            app:logo="@drawable/logo_hermes"
-            app:logoDescription="Hermes"
             app:navigationIcon="@drawable/ic_menu"
-            app:title="@string/app_name"
+            app:title="hermes"
             app:titleTextColor="@color/text" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider" />
 
         <ProgressBar
             android:id="@+id/threadProgress"
@@ -42,10 +45,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingStart="16dp"
-                android:paddingTop="8dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="6dp" />
+                android:paddingStart="18dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="4dp" />
 
             <LinearLayout
                 android:id="@+id/emptyState"
@@ -56,30 +59,23 @@
                 android:padding="32dp"
                 android:visibility="gone">
 
-                <ImageView
-                    android:layout_width="76dp"
-                    android:layout_height="76dp"
-                    android:alpha="0.9"
-                    android:contentDescription="Hermes"
-                    android:src="@drawable/logo_hermes" />
-
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="Hermes Agent"
+                    android:fontFamily="@font/jetbrains_mono_variable"
+                    android:text="hermes"
                     android:textColor="@color/text"
-                    android:textSize="17sp"
-                    android:textStyle="bold" />
+                    android:textSize="17sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="@font/jetbrains_mono_variable"
                     android:gravity="center"
-                    android:text="Over SSH. Nothing else exposed."
-                    android:textColor="@color/muted"
-                    android:textSize="12sp" />
+                    android:text="over ssh"
+                    android:textColor="@color/ink3"
+                    android:textSize="11sp" />
             </LinearLayout>
         </FrameLayout>
 
@@ -89,9 +85,9 @@
             android:layout_height="wrap_content"
             android:background="@color/bg"
             android:orientation="vertical"
-            android:paddingStart="16dp"
+            android:paddingStart="18dp"
             android:paddingTop="8dp"
-            android:paddingEnd="16dp"
+            android:paddingEnd="18dp"
             android:paddingBottom="8dp"
             android:visibility="gone">
 
@@ -99,7 +95,7 @@
                 android:id="@+id/bannerText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="monospace"
+                android:fontFamily="@font/jetbrains_mono_variable"
                 android:textColor="@color/red"
                 android:textIsSelectable="true"
                 android:textSize="11sp" />
@@ -109,21 +105,25 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Open connection settings ›"
+                android:text="open connection settings ›"
                 android:textColor="@color/gold"
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Composer dock: one surface holding the input and the send button. -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/bg"
             android:orientation="vertical"
-            android:paddingStart="10dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="10dp">
+            android:paddingStart="14dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="8dp">
 
             <LinearLayout
                 android:id="@+id/composerSurface"
@@ -139,13 +139,14 @@
 
                 <ImageButton
                     android:id="@+id/btnAttach"
-                    android:layout_width="34dp"
-                    android:layout_height="40dp"
+                    android:layout_width="30dp"
+                    android:layout_height="38dp"
                     android:layout_gravity="bottom"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="Attach image"
-                    android:padding="7dp"
-                    android:src="@drawable/ic_add" />
+                    android:padding="6dp"
+                    android:src="@drawable/ic_add"
+                    android:tint="@color/ink3" />
 
                 <EditText
                     android:id="@+id/input"
@@ -153,20 +154,21 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:background="@null"
-                    android:hint="Message Hermes…"
+                    android:hint="ask hermes…"
                     android:inputType="textCapSentences|textMultiLine"
                     android:maxLines="6"
-                    android:minHeight="40dp"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="8dp"
+                    android:minHeight="38dp"
+                    android:paddingStart="6dp"
+                    android:paddingTop="9dp"
+                    android:paddingBottom="9dp"
                     android:textColor="@color/text"
-                    android:textColorHint="@color/muted"
-                    android:textSize="15sp" />
+                    android:textColorHint="@color/ink3"
+                    android:textSize="14sp" />
 
                 <ImageButton
                     android:id="@+id/btnSend"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
                     android:layout_gravity="bottom"
                     android:background="@drawable/bg_send"
                     android:contentDescription="Send"
@@ -178,15 +180,15 @@
                 android:id="@+id/attachmentChip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="4dp"
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_bubble_user"
-                android:fontFamily="monospace"
+                android:fontFamily="@font/jetbrains_mono_variable"
                 android:paddingStart="10dp"
-                android:paddingTop="4dp"
+                android:paddingTop="3dp"
                 android:paddingEnd="10dp"
-                android:paddingBottom="4dp"
-                android:textColor="@color/text"
+                android:paddingBottom="3dp"
+                android:textColor="@color/userInk"
                 android:textSize="10sp"
                 android:visibility="gone" />
 
@@ -195,17 +197,17 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingTop="5dp"
-                android:paddingEnd="8dp">
+                android:paddingStart="4dp"
+                android:paddingTop="7dp"
+                android:paddingEnd="4dp">
 
                 <TextView
                     android:id="@+id/linkDot"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="●"
-                    android:textColor="@color/muted"
-                    android:textSize="8sp" />
+                    android:textColor="@color/ink3"
+                    android:textSize="7sp" />
 
                 <TextView
                     android:id="@+id/modelChip"
@@ -214,77 +216,71 @@
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     android:ellipsize="end"
-                    android:fontFamily="monospace"
+                    android:fontFamily="@font/jetbrains_mono_variable"
                     android:maxLines="1"
-                    android:textColor="@color/muted"
+                    android:textColor="@color/ink3"
                     android:textSize="10sp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
-        android:layout_width="300dp"
+        android:layout_width="310dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
         android:background="@color/surface"
         android:fitsSystemWindows="true"
         android:orientation="vertical"
-        android:padding="12dp">
+        android:paddingTop="14dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/jetbrains_mono_variable"
+            android:paddingStart="14dp"
+            android:paddingBottom="10dp"
+            android:text="hermes"
+            android:textColor="@color/text"
+            android:textSize="13sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:contentDescription="Hermes"
-                android:src="@drawable/logo_hermes" />
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:text="Hermes"
-                android:textColor="@color/text"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- SESSIONS / BOTS, as in the desktop sidebar -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="6dp">
 
             <TextView
                 android:id="@+id/tabSessions"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="@font/jetbrains_mono_variable"
                 android:letterSpacing="0.08"
-                android:paddingTop="6dp"
-                android:paddingBottom="6dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
                 android:text="SESSIONS"
                 android:textColor="@color/text"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+                android:textSize="10sp" />
 
             <TextView
                 android:id="@+id/tabBots"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
+                android:layout_marginStart="18dp"
+                android:fontFamily="@font/jetbrains_mono_variable"
                 android:letterSpacing="0.08"
-                android:paddingTop="6dp"
-                android:paddingBottom="6dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
                 android:text="BOTS"
-                android:textColor="@color/muted"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+                android:textColor="@color/ink3"
+                android:textSize="10sp" />
         </LinearLayout>
 
         <TextView
@@ -292,52 +288,58 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="?attr/selectableItemBackground"
-            android:paddingStart="8dp"
-            android:paddingTop="9dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="9dp"
-            android:text="+  New session"
+            android:paddingStart="14dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="10dp"
+            android:text="+ new session"
             android:textColor="@color/text"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/rowCapabilities"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="?attr/selectableItemBackground"
-            android:paddingStart="8dp"
-            android:paddingTop="7dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="7dp"
-            android:text="Capabilities"
+            android:paddingStart="14dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="9dp"
+            android:text="capabilities"
             android:textColor="@color/muted"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/rowKanban"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="?attr/selectableItemBackground"
-            android:paddingStart="8dp"
-            android:paddingTop="7dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="7dp"
-            android:text="Kanban"
+            android:paddingStart="14dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="9dp"
+            android:text="kanban"
             android:textColor="@color/muted"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/rowAgentConfig"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="?attr/selectableItemBackground"
-            android:paddingStart="8dp"
-            android:paddingTop="7dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="7dp"
-            android:text="Agent config"
+            android:paddingStart="14dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="9dp"
+            android:text="agent config"
             android:textColor="@color/muted"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:background="@color/divider" />
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -356,20 +358,31 @@
                 android:visibility="gone" />
         </FrameLayout>
 
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider" />
+
         <TextView
             android:id="@+id/connLabel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            android:fontFamily="monospace"
+            android:fontFamily="@font/jetbrains_mono_variable"
+            android:paddingStart="14dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="8dp"
             android:text="disconnected"
-            android:textColor="@color/muted"
+            android:textColor="@color/ink3"
             android:textSize="10sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="8dp">
 
             <Button
                 android:id="@+id/btnReconnect"
@@ -377,8 +390,9 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Reconnect"
-                android:textColor="@color/text"
+                android:text="reconnect"
+                android:textAllCaps="false"
+                android:textColor="@color/muted"
                 android:textSize="12sp" />
 
             <Button
@@ -387,8 +401,9 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Settings"
-                android:textColor="@color/text"
+                android:text="settings"
+                android:textAllCaps="false"
+                android:textColor="@color/muted"
                 android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>

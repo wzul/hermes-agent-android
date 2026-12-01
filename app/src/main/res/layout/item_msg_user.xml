@@ -3,9 +3,9 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="end"
-    android:paddingStart="44dp"
-    android:paddingTop="12dp"
-    android:paddingBottom="6dp">
+    android:paddingStart="40dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="8dp">
 
     <TextView
         android:id="@+id/text"
@@ -17,7 +17,7 @@
         android:paddingTop="10dp"
         android:paddingEnd="14dp"
         android:paddingBottom="10dp"
-        android:textColor="@color/text"
+        android:textColor="@color/userInk"
         android:textIsSelectable="true"
-        android:textSize="15sp" />
+        android:textSize="14sp" />
 </LinearLayout>
