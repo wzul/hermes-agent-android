@@ -13,10 +13,10 @@ object SessionTable {
         val lines = text.lines().filter { it.isNotBlank() }
         val header = lines.firstOrNull { it.trimStart().startsWith("Title") } ?: return emptyList()
 
-        val previewStart = listOf("Preview", "Workspace")
-            .map { header.indexOf(it) }
-            .filter { it >= 0 }
-            .minOrNull() ?: -1
+        val previewIndex = header.indexOf("Preview")
+        val workspaceIndex = header.indexOf("Workspace")
+        val middleIsPreview = previewIndex >= 0
+        val previewStart = if (middleIsPreview) previewIndex else workspaceIndex
         val lastActiveStart = header.indexOf("Last Active")
         val idStart = header.lastIndexOf("ID")
         val aligned = previewStart > 0 && lastActiveStart > previewStart && idStart > lastActiveStart
@@ -53,7 +53,7 @@ object SessionTable {
                     subtitle = whenText.ifBlank { "session" },
                     lastActive = 0.0,
                     group = groupLabel,
-                    preview = if (aligned) middle else ""
+                    preview = if (aligned && middleIsPreview) middle else ""
                 )
             )
         }
