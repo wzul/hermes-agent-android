@@ -299,8 +299,10 @@ object AgentController {
         }
         _busy.value = true
 
+        // NOTE: `--image` is refused by the headless CLI ("Unsupported gateway CLI
+        // options: --image … use hermes --tui or the Desktop app"), so an attachment is
+        // uploaded with SFTP and handed to the agent's own vision tool by path instead.
         var args = "chat --format stream-json --oneshot --query-file -"
-        if (!imagePath.isNullOrBlank()) args += " --image ${SshClient.q(imagePath)}"
         sessionId?.let { args += " --resume ${SshClient.q(it)}" }
         if (cfg.workdir.isNotBlank()) args += " --in ${SshClient.q(cfg.workdir)}"
         val command = cmd(cfg, args)
@@ -308,9 +310,11 @@ object AgentController {
         scope.launch {
             var exit = -1
             try {
+                val prompt = if (imagePath.isNullOrBlank()) body
+                else "[attached image: $imagePath — inspect it with vision_analyze]\n\n$body"
                 exit = SshClient.exec(
                     command,
-                    stdin = body,
+                    stdin = prompt,
                     onOut = { line -> if (line.isNotBlank()) handleLine(line) },
                     onErr = { line ->
                         synchronized(lock) {
