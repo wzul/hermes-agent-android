@@ -55,8 +55,8 @@ class ChatAdapter(
     class UserVH(val b: ItemMsgUserBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(m: UiMsg) {
             b.text.text = when (m.state) {
-                1 -> m.text + "\n\n⏳ menunggu rangkaian…"
-                2 -> m.text + "\n\n⚠ belum terhantar — tekan untuk cuba lagi"
+                1 -> m.text + "\n\n⏳ waiting for network…"
+                2 -> m.text + "\n\n⚠ not sent — tap to retry"
                 else -> m.text
             }
         }

@@ -513,7 +513,7 @@ object AgentController {
         } catch (e: Exception) {
             // Keep it queued: the message stays visible as unsent.
             sent = false
-            note(if (networkUp) "send failed: ${e.message}" else "offline — message queued")
+            note(if (networkUp) "send failed: ${e.message}" else "offline — queued, will send when the network is back")
         } finally {
             synchronized(lock) {
                 assistantKey?.let { k -> update(k) { it.copy(streaming = false) } }
