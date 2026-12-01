@@ -141,13 +141,66 @@ object AgentController {
     // ---------------------------------------------------------------- sessions
 
     fun loadSessions() {
-        val cfg = Prefs.config
         scope.launch {
-            runCatching {
-                val (code, out, err) = SshClient.capture(cmd(cfg, "sessions list --limit 40"))
-                if (code != 0) throw IllegalStateException(err.take(300).ifBlank { "exit $code" })
-                parseSessionList(out)
-            }.onSuccess { _sessions.value = it }
+            runCatching { fetchSessions() }.onSuccess { _sessions.value = it }
+        }
+    }
+
+    /**
+     * Reads the profile's own state.db. The CLI table hides rows the webapp still
+     * shows — a bot's own "Bot Chat" session is hidden=1 — so the sidebar would
+     * claim "no sessions" for a bot that clearly has one. Falls back to the CLI
+     * table when sqlite3 is unavailable.
+     */
+    private fun fetchSessions(): List<SessionInfo> {
+        val cfg = Prefs.config
+        val home = "\"${'$'}{HERMES_HOME:-${'$'}HOME/.hermes}\""
+        val db = if (activeProfile == null) "$home/state.db" else "$home/profiles/${activeProfile}/state.db"
+        val sql = "select id, coalesce(title,'') as title, coalesce(last_activity_description,'') as descr, " +
+            "last_activity_at, hidden from sessions where coalesce(archived,0)=0 " +
+            "order by last_activity_at desc limit 40;"
+        val (code, out, _) = SshClient.capture("sqlite3 -readonly -json $db ${SshClient.q(sql)}")
+        if (code == 0 && out.trimStart().startsWith("[")) {
+            val rows = runCatching { org.json.JSONArray(out) }.getOrNull()
+            if (rows != null) {
+                val mapped = ArrayList<SessionInfo>()
+                for (i in 0 until rows.length()) {
+                    val o = rows.optJSONObject(i) ?: continue
+                    val id = o.optString("id")
+                    if (id.isBlank()) continue
+                    val title = o.optString("title").ifBlank { id }
+                    val ago = ago(o.optDouble("last_activity_at", 0.0))
+                    val hidden = o.optInt("hidden", 0) == 1
+                    mapped.add(
+                        SessionInfo(
+                            id = id,
+                            title = title,
+                            subtitle = listOf(if (hidden) "bot chat" else "", ago)
+                                .filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "session" },
+                            lastActive = o.optDouble("last_activity_at", 0.0),
+                            group = activeProfile ?: "sessions",
+                            preview = o.optString("descr")
+                        )
+                    )
+                }
+                return mapped
+            }
+        }
+        val (code2, out2, err2) = SshClient.capture(cmd(cfg, "sessions list --all --limit 40"))
+        if (code2 != 0) throw IllegalStateException(err2.take(300).ifBlank { "exit $code2" })
+        return parseSessionList(out2)
+    }
+
+    private fun ago(epoch: Double): String {
+        if (epoch <= 0) return ""
+        val diff = (System.currentTimeMillis() / 1000 - epoch).toLong()
+        return when {
+            diff < 90 -> "just now"
+            diff < 3_600 -> "${diff / 60}m ago"
+            diff < 86_400 -> "${diff / 3_600}h ago"
+            diff < 604_800 -> "${diff / 86_400}d ago"
+            else -> java.text.SimpleDateFormat("dd MMM", java.util.Locale.getDefault())
+                .format(java.util.Date((epoch * 1000).toLong()))
         }
     }
 
@@ -185,12 +238,8 @@ object AgentController {
     fun openBot(profile: ProfileInfo) {
         activeProfile = profile.name
         clearConversation()
-        val cfg = Prefs.config
         scope.launch {
-            val rows = runCatching {
-                val (code, out, _) = SshClient.capture(cmd(cfg, "sessions list --limit 40"))
-                if (code != 0) emptyList() else parseSessionList(out)
-            }.getOrDefault(emptyList())
+            val rows = runCatching { fetchSessions() }.getOrDefault(emptyList())
             _sessions.value = rows
             val remembered = Prefs.lastSessionFor(activeProfile)
             val target = rows.firstOrNull { it.id == remembered }
