@@ -6,6 +6,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import android.content.Context
 import android.net.ConnectivityManager
@@ -106,6 +108,9 @@ object AgentController {
             synchronized(lock) { if (ok) queue.remove(job) else return }
         }
     }
+    private var deltaBuffer = StringBuilder()
+    private var flushJob: Job? = null
+    private var retryAttempt = 0
     private var nextKey = 1L
     private var assistantKey: Long? = null
     private val runningTools = LinkedHashMap<String, Long>()
@@ -311,8 +316,8 @@ object AgentController {
 
     private fun clearConversation() {
         sessionId = null
+        resetStream()
         synchronized(lock) {
-            assistantKey = null
             runningTools.clear()
             _messages.value = emptyList()
         }
@@ -329,8 +334,8 @@ object AgentController {
     fun newSession() {
         sessionId = null
         Prefs.lastSessionId = null
+        resetStream()
         synchronized(lock) {
-            assistantKey = null
             runningTools.clear()
             _messages.value = emptyList()
         }
@@ -522,14 +527,31 @@ object AgentController {
             }
             _busy.value = false
             if (sent) {
+                retryAttempt = 0
                 mark(job.key, 0)
                 sessionId?.let { historyCache.remove(cacheKey(it)) }
                 loadSessions()
             } else {
                 mark(job.key, 2)
+                if (networkUp) scheduleRetry()
             }
         }
         return sent
+    }
+
+    /**
+     * opencode-android's `RetryPolicy.send`: unbounded attempts, exponential ceiling, jitter, and
+     * no attempt spent while the phone is offline. Here that is 1s → 2s → 4s → 8s → 15s, ±20%.
+     */
+    private fun scheduleRetry() {
+        if (synchronized(lock) { queue.isEmpty() }) return
+        retryAttempt++
+        val capped = minOf(1_000L shl minOf(retryAttempt - 1, 4), 15_000L)
+        val jitter = (capped * 0.2 * (Math.random() - 0.5)).toLong()
+        scope.launch {
+            delay(capped + jitter)
+            if (networkUp && !_busy.value) pump()
+        }
     }
 
     private fun mark(key: Long, state: Int) {
@@ -555,6 +577,7 @@ object AgentController {
             "tool_use" -> addTool(obj)
             "tool_result" -> finishTool(obj)
             "result" -> {
+                flushDeltas()
                 obj.optString("session_id").takeIf { it.isNotBlank() }?.let { adoptSession(it) }
                 val finalText = obj.optString("text")
                 synchronized(lock) {
@@ -578,19 +601,47 @@ object AgentController {
         Prefs.lastSessionId = id
     }
 
+    /**
+     * Streaming deltas are coalesced and flushed 75 ms after the first one, the same shape as
+     * opencode-android's EventBatcher. Appending every CLI line straight into the list made the
+     * thread re-bind dozens of times a turn for no visible gain.
+     */
     private fun appendDelta(delta: String) {
         if (delta.isEmpty()) return
         synchronized(lock) {
-            val key = assistantKey
-            if (key == null) {
+            if (assistantKey == null) {
                 val newKey = nextKey++
                 assistantKey = newKey
                 val list = _messages.value.toMutableList()
-                list.add(UiMsg(newKey, MsgKind.AGENT, text = delta, streaming = true))
+                list.add(UiMsg(newKey, MsgKind.AGENT, text = "", streaming = true))
                 _messages.value = list
-            } else {
-                update(key) { it.copy(text = it.text + delta, streaming = true) }
             }
+            deltaBuffer.append(delta)
+            if (flushJob?.isActive != true) {
+                flushJob = scope.launch {
+                    delay(75)
+                    flushDeltas()
+                }
+            }
+        }
+    }
+
+    private fun flushDeltas() {
+        synchronized(lock) {
+            val key = assistantKey ?: return
+            if (deltaBuffer.isEmpty()) return
+            val text = deltaBuffer.toString()
+            deltaBuffer.setLength(0)
+            update(key) { it.copy(text = it.text + text, streaming = true) }
+        }
+    }
+
+    private fun resetStream() {
+        synchronized(lock) {
+            flushJob?.cancel()
+            flushJob = null
+            deltaBuffer.setLength(0)
+            assistantKey = null
         }
     }
 
