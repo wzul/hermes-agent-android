@@ -588,6 +588,8 @@ object AgentController {
                 _link.value = Link.READY
             }
             mark(job.key, 1)
+            _busySince.value = System.currentTimeMillis()
+            _activity.value = "thinking"
             val before = messageCount(sessionId)
             lastLineAt = System.currentTimeMillis()
             firstLineSeen = false
@@ -638,6 +640,8 @@ object AgentController {
                 runningTools.clear()
             }
             _busy.value = false
+            _activity.value = ""
+            _busySince.value = 0L
             if (sent) {
                 retryAttempt = 0
                 mark(job.key, 0)
@@ -726,7 +730,10 @@ object AgentController {
                 }
                 obj.optString("session_id").takeIf { it.isNotBlank() }?.let { adoptSession(it) }
             }
-            "text" -> appendDelta(obj.optString("text"))
+            "text" -> {
+                if (_activity.value != "writing") _activity.value = "writing"
+                appendDelta(obj.optString("text"))
+            }
             "tool_use" -> addTool(obj)
             "tool_result" -> finishTool(obj)
             "result" -> {
@@ -818,6 +825,8 @@ object AgentController {
         synchronized(lock) {
             val key = nextKey++
             runningTools[name] = key
+            toolStarted[name] = System.currentTimeMillis()
+            _activity.value = "tool · $name"
             val list = _messages.value.toMutableList()
             list.add(UiMsg(key, MsgKind.TOOL, tool = name, preview = preview, state = 0))
             _messages.value = list
@@ -828,13 +837,22 @@ object AgentController {
         val name = payload.optString("name")
         val failed = payload.optBoolean("is_error", false)
         val output = payload.optString("output").replace("\n", " ").take(160)
+        val took = synchronized(lock) {
+            toolStarted.remove(name)?.let { System.currentTimeMillis() - it }
+        }
         synchronized(lock) {
             val key = runningTools.remove(name)
                 ?: _messages.value.lastOrNull { it.kind == MsgKind.TOOL && it.state == 0 }?.key
                 ?: return
             update(key) {
-                it.copy(state = if (failed) 2 else 1, preview = output.ifBlank { it.preview })
+                it.copy(
+                    state = if (failed) 2 else 1,
+                    preview = output.ifBlank { it.preview },
+                    tool = name,
+                    text = took?.let { ms -> "%.1fs".format(ms / 1000.0) }.orEmpty()
+                )
             }
+            _activity.value = "thinking"
         }
     }
 

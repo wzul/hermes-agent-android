@@ -71,7 +71,10 @@ data class ChatUiState(
     val attachment: String? = null,
     val loading: Boolean = false,
     val draft: String = "",
-    val draftTick: Int = 0
+    val draftTick: Int = 0,
+    /** Live activity while a turn runs: "thinking", "tool · read_file", "writing". */
+    val activity: String = "",
+    val busySince: Long = 0L
 )
 
 @Composable
@@ -130,6 +133,9 @@ fun ChatScreen(
                         onLongPress = onLongPress,
                         onTap = { if (msg.kind == MsgKind.USER && msg.state == 2) onSend("") }
                     )
+                }
+                if (state.busy) {
+                    item(key = "activity") { ActivityRow(state) }
                 }
             }
         }
@@ -490,6 +496,54 @@ private fun ToolRow(msg: UiMsg) {
                 modifier = Modifier.weight(1f)
             )
         }
+        if (msg.text.isNotBlank()) {
+            Spacer(Modifier.size(8.dp))
+            Text(
+                msg.text,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                color = ink.textTertiary
+            )
+        }
+    }
+}
+
+/**
+ * The CLI protocol sends nothing while the model thinks, so this row is the only sign of
+ * life: it ticks every second and names the last thing that happened.
+ */
+@Composable
+private fun ActivityRow(state: ChatUiState) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state.busySince) {
+        while (true) {
+            now = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1_000)
+        }
+    }
+    val elapsed = if (state.busySince > 0) {
+        ((now - state.busySince).coerceAtLeast(0) / 1000).toString()
+    } else "0"
+
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("●", fontFamily = FontFamily.Monospace, fontSize = 8.sp, color = ink.accent)
+        Spacer(Modifier.size(8.dp))
+        Text(
+            state.activity.ifBlank { "working" },
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            color = ink.textWeak
+        )
+        Spacer(Modifier.size(8.dp))
+        Text(
+            "${elapsed}s",
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            color = ink.textTertiary
+        )
     }
 }
 

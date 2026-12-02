@@ -385,6 +385,12 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 launch {
+                    AgentController.activity.collect { act -> update { it.copy(activity = act) } }
+                }
+                launch {
+                    AgentController.busySince.collect { since -> update { it.copy(busySince = since) } }
+                }
+                launch {
                     AgentController.busy.collect { busy ->
                         update { it.copy(busy = busy) }
                         if (busy) AgentService.start(this@MainActivity)
