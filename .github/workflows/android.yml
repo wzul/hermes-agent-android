@@ -29,7 +29,8 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0" > /dev/null 2>&1 || \
+            "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
           # AGP looks for platforms/android-37 while the repository publishes the
           # minor-versioned directory android-37.0.
           [ -d "$ANDROID_HOME/platforms/android-37" ] || \

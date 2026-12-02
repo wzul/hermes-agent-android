@@ -11,7 +11,12 @@ android {
     namespace = "com.wanzul.hermesagent"
     // Android 17 (API 37) and above only, by request: 37 is both the compile and
     // the minimum SDK, so nothing below Android 17 can install the APK.
-    compileSdk = 37
+    // Compose 1.13 requires the 37.1 minor level, so the SDK is pinned to it.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.wanzul.hermesagent"

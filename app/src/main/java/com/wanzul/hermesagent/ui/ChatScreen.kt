@@ -30,7 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -252,7 +253,7 @@ private fun Composer(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        if (state.busy) Icons.Default.Stop else Icons.Default.Send,
+                        if (state.busy) Icons.Default.Clear else Icons.Default.Send,
                         contentDescription = if (state.busy) "Stop" else "Send",
                         tint = Ink.onAccent,
                         modifier = Modifier.size(17.dp)
