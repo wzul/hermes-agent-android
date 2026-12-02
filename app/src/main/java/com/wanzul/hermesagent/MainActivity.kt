@@ -4,12 +4,12 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
-import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
 import androidx.lifecycle.Lifecycle
@@ -17,18 +17,22 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.wanzul.hermesagent.databinding.ActivityMainBinding
+import com.wanzul.hermesagent.ui.ChatScreen
+import com.wanzul.hermesagent.ui.ChatUiState
+import com.wanzul.hermesagent.ui.HermesTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var b: ActivityMainBinding
-    private lateinit var chat: ChatAdapter
     private lateinit var sessions: SessionAdapter
     private lateinit var bots: BotAdapter
     private var pendingImage: String? = null
     private var pendingImageName: String? = null
-    private var lastCount = 0
+
+    /** The chat surface is Compose; the activity pushes values into it. */
+    private val chatState = mutableStateOf(ChatUiState())
 
     private val notifPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -39,8 +43,7 @@ class MainActivity : AppCompatActivity() {
     ) { uri ->
         if (uri == null) return@registerForActivityResult
         val name = queryName(uri) ?: "image"
-        b.attachmentChip.text = "uploading $name…"
-        b.attachmentChip.visibility = android.view.View.VISIBLE
+        update { it.copy(attachment = "uploading $name…") }
         lifecycleScope.launch {
             val uploaded = withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
@@ -52,12 +55,11 @@ class MainActivity : AppCompatActivity() {
             uploaded.onSuccess { path ->
                 pendingImage = path
                 pendingImageName = name
-                b.attachmentChip.text = "🖼 $name  ✕"
-                b.attachmentChip.visibility = android.view.View.VISIBLE
+                update { it.copy(attachment = name) }
             }.onFailure {
                 pendingImage = null
                 pendingImageName = null
-                b.attachmentChip.visibility = android.view.View.GONE
+                update { it.copy(attachment = null) }
                 toast("Upload failed: ${it.message}")
             }
         }
@@ -75,19 +77,29 @@ class MainActivity : AppCompatActivity() {
         }
         askNotificationsIfNeeded()
 
-        b.toolbar.setNavigationOnClickListener { b.drawer.openDrawer(GravityCompat.START) }
-        b.modelChip.text = "connecting…"
-
-        // SSH turns are non-interactive: Hermes has no human to ask, so approvals never surface here.
-        chat = ChatAdapter(
-            onApproval = { _, _ -> },
-            onLongPress = { msg -> messageActions(msg) },
-            onTap = { msg ->
-                if (msg.kind == MsgKind.USER && msg.state == 2) AgentController.retry(msg.key)
-            }
+        b.chatView.setViewCompositionStrategy(
+            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
         )
-        b.messages.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
-        b.messages.adapter = chat
+        b.chatView.setContent {
+            HermesTheme {
+                ChatScreen(
+                    state = chatState.value,
+                    onSend = { text -> submit(text) },
+                    onStop = { AgentController.stop() },
+                    onAttach = { pickImage.launch(arrayOf("image/*")) },
+                    onClearAttachment = {
+                        pendingImage = null
+                        pendingImageName = null
+                        update { it.copy(attachment = null) }
+                    },
+                    onSettings = { openSetup() },
+                    onLongPress = { msg -> messageActions(msg) },
+                    onDraftChange = { text -> update { it.copy(draft = text) } }
+                )
+            }
+        }
+
+        b.toolbar.setNavigationOnClickListener { b.drawer.openDrawer(GravityCompat.START) }
 
         sessions = SessionAdapter(
             onClick = { s ->
@@ -110,7 +122,6 @@ class MainActivity : AppCompatActivity() {
         b.rowNewSession.setOnClickListener {
             AgentController.newSession()
             b.drawer.closeDrawer(GravityCompat.START)
-            b.input.requestFocus()
         }
         b.tabBots.setOnClickListener { showTab(bots = true) }
         b.tabSessions.setOnClickListener { showTab(bots = false) }
@@ -157,25 +168,9 @@ class MainActivity : AppCompatActivity() {
             )
         }
         b.btnSettings.setOnClickListener { openSetup() }
-        b.errorBanner.setOnClickListener { openSetup() }
         b.btnReconnect.setOnClickListener {
             b.drawer.closeDrawer(GravityCompat.START)
             AgentController.connect { ok, msg -> toast(if (ok) "Connected" else msg) }
-        }
-
-        b.btnAttach.setOnClickListener { pickImage.launch(arrayOf("image/*")) }
-        b.attachmentChip.setOnClickListener {
-            pendingImage = null
-            pendingImageName = null
-            b.attachmentChip.visibility = android.view.View.GONE
-        }
-        b.btnSend.setOnClickListener {
-            if (AgentController.busy.value) AgentController.stop() else submit()
-        }
-        b.input.setOnEditorActionListener { v, action, _ ->
-            if (action == EditorInfo.IME_ACTION_SEND) {
-                submit(); v.text = ""; true
-            } else false
         }
 
         wireBackNavigation()
@@ -183,6 +178,10 @@ class MainActivity : AppCompatActivity() {
         if (AgentController.link.value != Link.READY) {
             AgentController.connect { ok, msg -> if (!ok) toast(msg) }
         }
+    }
+
+    private fun update(block: (ChatUiState) -> ChatUiState) {
+        chatState.value = block(chatState.value)
     }
 
     private fun messageActions(msg: UiMsg) {
@@ -202,10 +201,8 @@ class MainActivity : AppCompatActivity() {
                         )
                         toast("Copied")
                     }
-                    "Edit & resend" -> {
-                        b.input.setText(msg.text)
-                        b.input.setSelection(msg.text.length)
-                        b.input.requestFocus()
+                    "Edit & resend" -> update {
+                        it.copy(draft = msg.text, draftTick = it.draftTick + 1)
                     }
                 }
             }
@@ -279,8 +276,7 @@ class MainActivity : AppCompatActivity() {
         if (bots && AgentController.profiles.value.isEmpty()) AgentController.loadProfiles()
     }
 
-    private fun submit() {
-        val text = b.input.text?.toString().orEmpty()
+    private fun submit(text: String) {
         if (text.isBlank()) return
         if (AgentController.link.value != Link.READY) {
             // Keep the draft: the user retries as soon as the tunnel is up.
@@ -288,11 +284,11 @@ class MainActivity : AppCompatActivity() {
             AgentController.connect { ok, msg -> if (!ok) toast(msg) }
             return
         }
-        b.input.setText("")
+        update { it.copy(draft = "") }
         AgentController.send(text, pendingImage)
         pendingImage = null
         pendingImageName = null
-        b.attachmentChip.visibility = android.view.View.GONE
+        update { it.copy(attachment = null) }
     }
 
     private fun openSetup() {
@@ -305,24 +301,7 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     AgentController.messages.collect { list ->
-                        chat.submitList(list)
-                        if (list.size != lastCount) {
-                            lastCount = list.size
-                            if (list.isNotEmpty()) {
-                                b.messages.post {
-                                    b.messages.scrollToPosition(chat.itemCount - 1)
-                                }
-                            }
-                        } else if (list.isNotEmpty()) {
-                            b.messages.post {
-                                val lm = b.messages.layoutManager as LinearLayoutManager
-                                if (lm.findLastVisibleItemPosition() >= chat.itemCount - 3) {
-                                    b.messages.scrollToPosition(chat.itemCount - 1)
-                                }
-                            }
-                        }
-                        b.emptyState.visibility = if (list.isEmpty()) android.view.View.VISIBLE
-                        else android.view.View.GONE
+                        update { it.copy(messages = list) }
                     }
                 }
                 launch {
@@ -333,69 +312,59 @@ class MainActivity : AppCompatActivity() {
                 }
                 launch {
                     AgentController.link.collect { link ->
-                        b.modelChip.text = when (link) {
-                            Link.DISCONNECTED -> "offline · ${AgentController.model.value.ifBlank { "hermes" }}"
-                            Link.CONNECTING -> "connecting…"
-                            Link.READY -> AgentController.model.value.ifBlank { "hermes" }
-                            Link.ERROR -> "connection error"
-                        }
-                        b.linkDot.setTextColor(
-                            ContextCompat.getColor(
-                                this@MainActivity,
-                                when (link) {
-                                    Link.READY -> R.color.green
-                                    Link.CONNECTING -> R.color.gold
-                                    Link.ERROR -> R.color.red
-                                    Link.DISCONNECTED -> R.color.muted
-                                }
+                        update {
+                            it.copy(
+                                link = link,
+                                statusLine = when (link) {
+                                    Link.DISCONNECTED ->
+                                        "offline · ${AgentController.model.value.ifBlank { "hermes" }}"
+                                    Link.CONNECTING -> "connecting…"
+                                    Link.READY -> AgentController.model.value.ifBlank { "hermes" }
+                                    Link.ERROR -> "connection error"
+                                },
+                                error = if (link == Link.ERROR) {
+                                    it.error ?: "connection failed"
+                                } else null
                             )
-                        )
-                        val failed = link == Link.ERROR
-                        b.errorBanner.visibility =
-                            if (failed) android.view.View.VISIBLE else android.view.View.GONE
-                        if (failed) {
-                            b.bannerText.text = AgentController.detail.value
-                                .ifBlank { "connection failed" }
                         }
                     }
                 }
                 launch {
                     AgentController.detail.collect { detail ->
-                        if (b.errorBanner.visibility == android.view.View.VISIBLE) {
-                            b.bannerText.text = detail.ifBlank { "connection failed" }
+                        update {
+                            it.copy(
+                                statusLine = detail.ifBlank { it.statusLine },
+                                error = if (it.link == Link.ERROR) {
+                                    detail.ifBlank { it.error }
+                                } else null
+                            )
                         }
                     }
                 }
                 launch {
                     AgentController.model.collect { model ->
-                        if (AgentController.link.value == Link.READY) {
-                            b.modelChip.text = model.ifBlank { "hermes" }
+                        update {
+                            it.copy(
+                                model = model,
+                                statusLine = if (it.link == Link.READY) {
+                                    model.ifBlank { "hermes" }
+                                } else it.statusLine
+                            )
                         }
                     }
                 }
                 launch {
                     AgentController.loading.collect { loading ->
-                        b.threadProgress.visibility =
-                            if (loading) android.view.View.VISIBLE else android.view.View.GONE
+                        update { it.copy(loading = loading) }
                     }
                 }
                 launch {
                     AgentController.busy.collect { busy ->
-                        b.btnSend.alpha = if (busy) 0.55f else 1f
-                        b.btnSend.contentDescription = if (busy) "Stop" else "Send"
+                        update { it.copy(busy = busy) }
                         if (busy) AgentService.start(this@MainActivity)
                         else AgentService.stop(this@MainActivity)
                     }
                 }
-                launch {
-                    AgentController.detail.collect { b.connLabel.text = it.ifBlank { "disconnected" } }
-                }
-            }
-        }
-
-        b.toolbar.setOnClickListener {
-            b.messages.post {
-                if (chat.itemCount > 0) b.messages.scrollToPosition(chat.itemCount - 1)
             }
         }
     }

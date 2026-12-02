@@ -16,8 +16,8 @@ android {
         applicationId = "com.wanzul.hermesagent"
         minSdk = 37
         targetSdk = 37
-        versionCode = 26
-        versionName = "0.23.0"
+        versionCode = 27
+        versionName = "0.24.0"
     }
 
     signingConfigs {
@@ -49,6 +49,7 @@ android {
     }
     buildFeatures {
         viewBinding = true
+        compose = true
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -81,6 +82,15 @@ dependencies {
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     // Markwon is archived upstream; 4.6.2 is the last published version.
     implementation("io.noties.markwon:core:4.6.2")
+
+    // Compose chat surface (clean-room rewrite of the reference app's look).
+    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
