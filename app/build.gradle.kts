@@ -22,8 +22,8 @@ android {
         applicationId = "com.wanzul.hermesagent"
         minSdk = 37
         targetSdk = 37
-        versionCode = 31
-        versionName = "0.27.0"
+        versionCode = 32
+        versionName = "0.28.0"
     }
 
     signingConfigs {

@@ -77,6 +77,44 @@ data class ChatUiState(
     val busySince: Long = 0L
 )
 
+/** A transcript row after grouping: one message, or a run of tool calls. */
+private sealed interface Row {
+    data class Msg(val msg: UiMsg, val joinAbove: Boolean, val joinBelow: Boolean) : Row
+    data class Tools(val key: Long, val tools: List<UiMsg>) : Row
+}
+
+/** Consecutive tool calls collapse into one band; two or more is where a turn drowns. */
+private fun groupRows(list: List<UiMsg>): List<Row> {
+    val out = ArrayList<Row>()
+    var i = 0
+    while (i < list.size) {
+        val msg = list[i]
+        if (msg.kind == MsgKind.TOOL) {
+            var j = i
+            while (j < list.size && list[j].kind == MsgKind.TOOL) j++
+            val run = list.subList(i, j)
+            if (run.size == 1) {
+                out.add(Row.Msg(run[0], false, false))
+            } else {
+                out.add(Row.Tools(run[0].key, run.toList()))
+            }
+            i = j
+        } else {
+            val prev = list.getOrNull(i - 1)
+            val next = list.getOrNull(i + 1)
+            out.add(
+                Row.Msg(
+                    msg,
+                    joinAbove = msg.kind == MsgKind.USER && prev?.kind == MsgKind.USER,
+                    joinBelow = msg.kind == MsgKind.USER && next?.kind == MsgKind.USER
+                )
+            )
+            i++
+        }
+    }
+    return out
+}
+
 @Composable
 fun ChatScreen(
     state: ChatUiState,
@@ -90,6 +128,7 @@ fun ChatScreen(
 ) {
     val listState = rememberLazyListState()
     val focus = remember { FocusRequester() }
+    val rows = remember(state.messages) { groupRows(state.messages) }
 
     // Follow the tail: a new row, or the running one growing, scrolls into view.
     val tail = state.messages.lastOrNull()
@@ -123,16 +162,24 @@ fun ChatScreen(
                     start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp
                 )
             ) {
-                itemsIndexed(state.messages, key = { _, m -> m.key }) { index, msg ->
-                    val prev = state.messages.getOrNull(index - 1)
-                    val next = state.messages.getOrNull(index + 1)
-                    MessageRow(
-                        msg = msg,
-                        joinAbove = msg.kind == MsgKind.USER && prev?.kind == MsgKind.USER,
-                        joinBelow = msg.kind == MsgKind.USER && next?.kind == MsgKind.USER,
-                        onLongPress = onLongPress,
-                        onTap = { if (msg.kind == MsgKind.USER && msg.state == 2) onSend("") }
-                    )
+                itemsIndexed(rows, key = { _, row ->
+                    when (row) {
+                        is Row.Msg -> row.msg.key
+                        is Row.Tools -> -row.key
+                    }
+                }) { _, row ->
+                    when (row) {
+                        is Row.Msg -> MessageRow(
+                            msg = row.msg,
+                            joinAbove = row.joinAbove,
+                            joinBelow = row.joinBelow,
+                            onLongPress = onLongPress,
+                            onTap = {
+                                if (row.msg.kind == MsgKind.USER && row.msg.state == 2) onSend("")
+                            }
+                        )
+                        is Row.Tools -> ToolGroupRow(row)
+                    }
                 }
                 if (state.busy) {
                     item(key = "activity") { ActivityRow(state) }
@@ -546,6 +593,75 @@ private fun ActivityRow(state: ChatUiState) {
         )
     }
 }
+
+/** "4 tools · 3.2s" — tap to see the individual calls. */
+@Composable
+private fun ToolGroupRow(group: Row.Tools) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable(group.key) {
+        mutableStateOf(false)
+    }
+    val running = group.tools.firstOrNull { it.state == 0 }
+    val failed = group.tools.count { it.state == 2 }
+    val seconds = group.tools.sumOf { parseSeconds(it.text) }
+
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth()
+                .clickable { open = !open }
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (running != null) "•" else if (failed > 0) "✕" else "✓",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = when {
+                    running != null -> ink.accent
+                    failed > 0 -> ink.negative
+                    else -> ink.positive
+                }
+            )
+            Spacer(Modifier.size(8.dp))
+            Text(
+                if (running != null) {
+                    "${running.tool} running…"
+                } else {
+                    "${group.tools.size} tools" + if (failed > 0) " · $failed failed" else ""
+                },
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = ink.textWeak
+            )
+            if (seconds > 0 && running == null) {
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    "%.1fs".format(seconds),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    color = ink.textTertiary
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                if (open) "▾" else "▸",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                color = ink.textTertiary
+            )
+        }
+        if (open) {
+            group.tools.forEach { tool ->
+                Row(Modifier.padding(start = 14.dp)) {
+                    ToolRow(tool)
+                }
+            }
+        }
+    }
+}
+
+/** Tool rows carry their own "1.2s" label; the band sums them. */
+private fun parseSeconds(label: String): Double =
+    label.removeSuffix("s").toDoubleOrNull() ?: 0.0
 
 @Composable
 private fun RuleRow(label: String) {
