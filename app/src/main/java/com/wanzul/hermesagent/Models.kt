@@ -1,6 +1,6 @@
 package com.wanzul.hermesagent
 
-enum class MsgKind { USER, AGENT, TOOL, NOTE, APPROVAL }
+enum class MsgKind { USER, AGENT, TOOL, NOTE, APPROVAL, RULE }
 
 data class UiMsg(
     val key: Long,

@@ -63,7 +63,26 @@ object AgentController {
 
     private val historyCache = HashMap<String, List<UiMsg>>()
 
-    private data class PendingTurn(val text: String, val image: String?, val key: Long)
+    /** A turn that never starts, or goes silent, is killed and retried instead of hanging. */
+    private val firstLineTimeoutMs = 45_000L
+    private val silenceTimeoutMs = 180_000L
+
+    @Volatile
+    private var lastLineAt = 0L
+
+    @Volatile
+    private var firstLineSeen = false
+
+    @Volatile
+    private var lastTurnModel: String? = null
+
+    private data class PendingTurn(
+        val profile: String?,
+        val session: String?,
+        val text: String,
+        val image: String?,
+        val key: Long
+    )
 
     private val queue = ArrayDeque<PendingTurn>()
 
@@ -72,6 +91,7 @@ object AgentController {
 
     /** Registers a network callback so a failed send is retried when data returns. */
     fun init(ctx: Context) {
+        restoreOutbox()
         runCatching {
             val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
@@ -105,6 +125,7 @@ object AgentController {
             val job = synchronized(lock) { queue.firstOrNull() } ?: return
             if (_busy.value) return
             val ok = deliver(job)
+            if (ok) saveOutbox()
             synchronized(lock) { if (ok) queue.remove(job) else return }
         }
     }
@@ -363,20 +384,54 @@ object AgentController {
             val rows = runCatching { readHistory(id) }.getOrDefault(emptyList())
             if (rows.isNotEmpty()) {
                 historyCache[key] = rows
+                val seenKey = "seen_$key"
+                val seen = SecretStore.get(seenKey)?.toIntOrNull() ?: rows.size
+                SecretStore.put(seenKey, rows.size.toString())
                 synchronized(lock) {
                     nextKey = 1L
                     assistantKey = null
                     runningTools.clear()
-                    _messages.value = rows.map { it.copy(key = nextKey++) }
+                    val mapped = ArrayList<UiMsg>()
+                    rows.forEachIndexed { index, row ->
+                        if (index == seen && seen < rows.size) {
+                            mapped.add(UiMsg(nextKey++, MsgKind.RULE, text = "new messages"))
+                        }
+                        mapped.add(row.copy(key = nextKey++))
+                    }
+                    _messages.value = mapped
                 }
             } else if (cached == null && !quiet) {
                 note("Could not load this transcript.")
             }
+            appendQueuedForCurrentSession()
             _loading.value = false
         }
     }
 
+    private fun appendQueuedForCurrentSession() {
+        val sid = sessionId ?: return
+        synchronized(lock) {
+            val queued = queue.filter { it.session == sid }
+            if (queued.isEmpty()) return
+            val list = _messages.value.toMutableList()
+            for (job in queued) {
+                list.add(UiMsg(job.key, MsgKind.USER, text = job.text, state = 2))
+            }
+            _messages.value = list
+        }
+    }
+
     private fun cacheKey(sessionId: String) = "${activeProfile ?: "default"}|$sessionId"
+
+    /** How many stored messages the session has right now — the "did the turn land?" probe. */
+    private fun messageCount(sessionId: String?): Int {
+        if (sessionId.isNullOrBlank()) return 0
+        val home = "\"${'$'}{HERMES_HOME:-${'$'}HOME/.hermes}\""
+        val db = if (activeProfile == null) "$home/state.db" else "$home/profiles/${activeProfile}/state.db"
+        val sql = "select count(*) from messages where session_id=${SshClient.q(sessionId)};"
+        val (code, out, _) = SshClient.capture("sqlite3 -readonly $db ${SshClient.q(sql)}")
+        return if (code == 0) out.trim().toIntOrNull() ?: 0 else 0
+    }
 
     /**
      * Reads the transcript straight out of the profile's state.db. `sessions export`
@@ -461,7 +516,10 @@ object AgentController {
             runningTools.clear()
             stderrTail.clear()
         }
-        synchronized(lock) { queue.add(PendingTurn(body, imagePath, key)) }
+        synchronized(lock) {
+            queue.add(PendingTurn(activeProfile, sessionId, body, imagePath, key))
+        }
+        saveOutbox()
         scope.launch { pump() }
     }
 
@@ -477,10 +535,25 @@ object AgentController {
      * the thread marked as unsent and keeps the job queued; the network callback (or a
      * tap on the bubble) calls back in here.
      */
+    /** Kills the exec channel when a turn never starts or stops producing lines. */
+    private fun launchWatchdog() = scope.launch {
+        while (true) {
+            kotlinx.coroutines.delay(2_000)
+            val age = System.currentTimeMillis() - lastLineAt
+            val limit = if (firstLineSeen) silenceTimeoutMs else firstLineTimeoutMs
+            if (age > limit) {
+                SshClient.cancelActive()
+                note("no output for ${age / 1000}s — cancelled, will retry")
+                return@launch
+            }
+        }
+    }
+
     private suspend fun deliver(job: PendingTurn): Boolean {
         if (_busy.value) return false
         val cfg = Prefs.config
         _busy.value = true
+        if (job.session != null) sessionId = job.session
 
         var args = "chat --format stream-json --oneshot --query-file -"
         sessionId?.let { args += " --resume ${SshClient.q(it)}" }
@@ -497,18 +570,39 @@ object AgentController {
                 _link.value = Link.READY
             }
             mark(job.key, 1)
-            val exit = SshClient.exec(
-                command,
-                stdin = prompt,
-                onOut = { line -> if (line.isNotBlank()) handleLine(line) },
-                onErr = { line ->
-                    synchronized(lock) {
-                        stderrTail.addLast(line)
-                        while (stderrTail.size > 8) stderrTail.removeFirst()
+            val before = messageCount(sessionId)
+            lastLineAt = System.currentTimeMillis()
+            firstLineSeen = false
+            val watchdog = launchWatchdog()
+            val exit = try {
+                SshClient.exec(
+                    command,
+                    stdin = prompt,
+                    onOut = { line ->
+                        lastLineAt = System.currentTimeMillis()
+                        firstLineSeen = true
+                        if (line.isNotBlank()) handleLine(line)
+                    },
+                    onErr = { line ->
+                        lastLineAt = System.currentTimeMillis()
+                        synchronized(lock) {
+                            stderrTail.addLast(line)
+                            while (stderrTail.size > 8) stderrTail.removeFirst()
+                        }
                     }
-                }
-            )
+                )
+            } finally {
+                watchdog.cancel()
+            }
             sent = exit == 0 || exit == -1
+            if (!sent && messageCount(sessionId) > before) {
+                // The turn reached the server even though this call reported failure: retrying
+                // would duplicate it, so treat it as delivered and re-read the transcript.
+                sent = true
+                note("turn was accepted by the server — resynced instead of resending")
+            } else if (!sent && System.currentTimeMillis() - lastLineAt > silenceTimeoutMs) {
+                note("stream went silent — turn re-queued")
+            }
             if (exit != 0 && exit != -1) {
                 val tail = synchronized(lock) { stderrTail.toList() }
                     .filter { !it.startsWith("Session:") && !it.startsWith("session_id:") }
@@ -554,6 +648,44 @@ object AgentController {
         }
     }
 
+    /** The outbox survives a restart: an unsent turn is never silently dropped. */
+    private fun saveOutbox() {
+        val arr = org.json.JSONArray()
+        synchronized(lock) {
+            for (job in queue) {
+                arr.put(
+                    org.json.JSONObject()
+                        .put("p", job.profile ?: "")
+                        .put("s", job.session ?: "")
+                        .put("t", job.text)
+                        .put("i", job.image ?: "")
+                )
+            }
+        }
+        SecretStore.put("outbox", arr.toString())
+    }
+
+    private fun restoreOutbox() {
+        val raw = SecretStore.get("outbox") ?: return
+        val arr = runCatching { org.json.JSONArray(raw) }.getOrNull() ?: return
+        synchronized(lock) {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val text = o.optString("t")
+                if (text.isBlank()) continue
+                queue.add(
+                    PendingTurn(
+                        profile = o.optString("p").ifBlank { null },
+                        session = o.optString("s").ifBlank { null },
+                        text = text,
+                        image = o.optString("i").ifBlank { null },
+                        key = nextKey++
+                    )
+                )
+            }
+        }
+    }
+
     private fun mark(key: Long, state: Int) {
         synchronized(lock) {
             update(key) { it.copy(state = state) }
@@ -570,7 +702,10 @@ object AgentController {
         val obj = runCatching { JSONObject(line) }.getOrNull() ?: return
         when (obj.optString("type")) {
             "system" -> {
-                obj.optString("model").takeIf { it.isNotBlank() }?.let { _model.value = it }
+                obj.optString("model").takeIf { it.isNotBlank() }?.let {
+                    _model.value = it
+                    maybeModelRule(it)
+                }
                 obj.optString("session_id").takeIf { it.isNotBlank() }?.let { adoptSession(it) }
             }
             "text" -> appendDelta(obj.optString("text"))
@@ -593,6 +728,20 @@ object AgentController {
                     }
                 }
             }
+        }
+    }
+
+    /** A visible rule when the turn runs on a different model than the previous one. */
+    private fun maybeModelRule(model: String) {
+        if (model.isBlank()) return
+        if (lastTurnModel == model) return
+        val first = lastTurnModel == null
+        lastTurnModel = model
+        if (first) return
+        synchronized(lock) {
+            val list = _messages.value.toMutableList()
+            list.add(UiMsg(nextKey++, MsgKind.RULE, text = "model · $model"))
+            _messages.value = list
         }
     }
 

@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.wanzul.hermesagent.databinding.ItemMsgAgentBinding
 import com.wanzul.hermesagent.databinding.ItemMsgApprovalBinding
 import com.wanzul.hermesagent.databinding.ItemMsgNoteBinding
+import com.wanzul.hermesagent.databinding.ItemMsgRuleBinding
 import com.wanzul.hermesagent.databinding.ItemMsgToolBinding
 import com.wanzul.hermesagent.databinding.ItemMsgUserBinding
 import io.noties.markwon.Markwon
@@ -32,6 +33,7 @@ class ChatAdapter(
             MsgKind.TOOL -> ToolVH(ItemMsgToolBinding.inflate(inflater, parent, false))
             MsgKind.NOTE -> NoteVH(ItemMsgNoteBinding.inflate(inflater, parent, false))
             MsgKind.APPROVAL -> ApprovalVH(ItemMsgApprovalBinding.inflate(inflater, parent, false))
+            MsgKind.RULE -> RuleVH(ItemMsgRuleBinding.inflate(inflater, parent, false))
         }
     }
 
@@ -49,6 +51,7 @@ class ChatAdapter(
             is ToolVH -> holder.bind(getItem(position))
             is NoteVH -> holder.bind(getItem(position))
             is ApprovalVH -> holder.bind(getItem(position), onApproval)
+            is RuleVH -> holder.b.label.text = getItem(position).text
         }
     }
 
@@ -104,6 +107,8 @@ class ChatAdapter(
             )
         }
     }
+
+    class RuleVH(val b: ItemMsgRuleBinding) : RecyclerView.ViewHolder(b.root)
 
     class NoteVH(val b: ItemMsgNoteBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(m: UiMsg) {
