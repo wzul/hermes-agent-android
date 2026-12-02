@@ -59,7 +59,8 @@ class ScreenshotTest {
         adapter.submitList(
             listOf(
                 UiMsg(1, MsgKind.USER, text = "Check whether the staging deploy finished, then summarise the failing test."),
-                UiMsg(2, MsgKind.TOOL, tool = "terminal", preview = "ssh ops@staging 'systemctl status hermes'", state = 1),
+                UiMsg(2, MsgKind.RULE, text = "model · deepseek-v4.1-flash"),
+                UiMsg(9, MsgKind.TOOL, tool = "terminal", preview = "ssh ops@staging 'systemctl status hermes'", state = 1),
                 UiMsg(3, MsgKind.TOOL, tool = "read_file", preview = "tests/test_checkout.py", state = 0),
                 UiMsg(4, MsgKind.AGENT, text = "Staging is up. One test fails:\n\n**`test_checkout_total`** — expects `120.00`, got `119.99`.\n\n- rounding happens before the discount\n- fix: round once, after tax\n\n```python\ntotal = round(subtotal * (1 - discount) * (1 + tax), 2)\n```"),
                 UiMsg(5, MsgKind.NOTE, text = "tokens 12.4k · 18.2s · local-c84d1c54"),
