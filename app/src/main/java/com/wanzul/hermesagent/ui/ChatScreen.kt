@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -405,9 +403,7 @@ private fun RichText(text: String, modifier: Modifier = Modifier) {
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         color = Ink.bodyText,
-                        modifier = Modifier
-                            .horizontalScroll(rememberScrollState())
-                            .padding(10.dp)
+                        modifier = Modifier.fillMaxWidth().padding(10.dp)
                     )
                 }
             } else if (part.isNotBlank()) {

@@ -22,7 +22,7 @@ android {
         applicationId = "com.wanzul.hermesagent"
         minSdk = 37
         targetSdk = 37
-        versionCode = 27
+        versionCode = 28
         versionName = "0.24.0"
     }
 
