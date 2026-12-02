@@ -46,43 +46,51 @@ class ScreenshotTest {
 
     @Test
     fun mainScreen() {
-        val app = ApplicationProvider.getApplicationContext<App>()
-        val ctx = ContextThemeWrapper(app, R.style.Theme_Hermes)
-        val b = ActivityMainBinding.inflate(LayoutInflater.from(ctx))
-        b.modelChip.text = "hermes-agent · v0.22.5"
-        b.linkDot.setTextColor(android.graphics.Color.parseColor("#4CAF50"))
-        b.emptyState.visibility = View.GONE
-
-        val adapter = ChatAdapter(onApproval = { _, _ -> })
-        b.messages.layoutManager = LinearLayoutManager(ctx).apply { stackFromEnd = true }
-        b.messages.adapter = adapter
-        adapter.submitList(
-            listOf(
-                UiMsg(1, MsgKind.USER, text = "Check whether the staging deploy finished, then summarise the failing test."),
-                UiMsg(2, MsgKind.RULE, text = "model · deepseek-v4.1-flash"),
-                UiMsg(9, MsgKind.TOOL, tool = "terminal", preview = "ssh ops@staging 'systemctl status hermes'", state = 1),
-                UiMsg(3, MsgKind.TOOL, tool = "read_file", preview = "tests/test_checkout.py", state = 0),
-                UiMsg(4, MsgKind.AGENT, text = "Staging is up. One test fails:\n\n**`test_checkout_total`** — expects `120.00`, got `119.99`.\n\n- rounding happens before the discount\n- fix: round once, after tax\n\n```python\ntotal = round(subtotal * (1 - discount) * (1 + tax), 2)\n```"),
-                UiMsg(5, MsgKind.NOTE, text = "tokens 12.4k · 18.2s · local-c84d1c54"),
-                UiMsg(6, MsgKind.USER, text = "Then deploy it to staging", state = 2)
-            )
-        )
-        b.input.setText("")
-
-        // Let the RecyclerView lay its children out before drawing.
-        b.root.let {
-            it.measure(
-                View.MeasureSpec.makeMeasureSpec(411 * 2, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(891 * 2, View.MeasureSpec.EXACTLY)
-            )
-            it.layout(0, 0, 411 * 2, 891 * 2)
+        val activity = org.robolectric.Robolectric
+            .buildActivity(androidx.activity.ComponentActivity::class.java)
+            .setup()
+            .get()
+        val view = androidx.compose.ui.platform.ComposeView(activity)
+        view.setContent {
+            com.wanzul.hermesagent.ui.HermesTheme {
+                com.wanzul.hermesagent.ui.ChatScreen(
+                    state = com.wanzul.hermesagent.ui.ChatUiState(
+                        messages = listOf(
+                            UiMsg(1, MsgKind.USER, text = "Check whether the staging deploy finished, then summarise the failing test."),
+                            UiMsg(2, MsgKind.RULE, text = "model · deepseek-v4.1-flash"),
+                            UiMsg(9, MsgKind.TOOL, tool = "terminal", preview = "ssh ops@staging 'systemctl status hermes'", state = 1),
+                            UiMsg(3, MsgKind.TOOL, tool = "read_file", preview = "tests/test_checkout.py", state = 0),
+                            UiMsg(4, MsgKind.AGENT, text = "Staging is up. One test fails:\n\n**test_checkout_total** — expects `120.00`, got `119.99`.\n\n- rounding happens before the discount\n- fix: round once, after tax\n\n```\ntotal = round(subtotal * (1 - discount) * (1 + tax), 2)\n```"),
+                            UiMsg(5, MsgKind.NOTE, text = "tokens 12.4k · 18.2s · local-c84d1c54"),
+                            UiMsg(6, MsgKind.USER, text = "Then deploy it to staging", state = 2)
+                        ),
+                        busy = false,
+                        link = Link.READY,
+                        statusLine = "deepseek-v4.1-flash",
+                        draft = "and rerun the suite after",
+                        loading = false
+                    ),
+                    onSend = { },
+                    onStop = { },
+                    onAttach = { },
+                    onClearAttachment = { },
+                    onSettings = { },
+                    onLongPress = { },
+                    onDraftChange = { }
+                )
+            }
         }
-        b.messages.measure(
-            View.MeasureSpec.makeMeasureSpec(411 * 2, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(700 * 2, View.MeasureSpec.EXACTLY)
+        activity.setContentView(view)
+        shadowOf(Looper.getMainLooper()).idle()
+        val w = 411 * 2
+        val h = 891 * 2
+        activity.window.decorView.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
         )
-        b.messages.layout(0, 0, 411 * 2, 700 * 2)
-        render(b.root, "main")
+        activity.window.decorView.layout(0, 0, w, h)
+        repeat(6) { shadowOf(Looper.getMainLooper()).idle() }
+        render(activity.window.decorView, "main")
     }
 
     @Test
