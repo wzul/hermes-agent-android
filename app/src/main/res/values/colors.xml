@@ -1,25 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Palet tema "opencode" (dark) dari anomalyco/opencode-android,
-         core/src/main/kotlin/ai/opencode/core/ui/ThemePaletteGenerated.kt -->
-    <color name="bg">#121212</color>
-    <color name="surface">#191919</color>
-    <color name="surface2">#1C1C1C</color>
-    <color name="raised">#313030</color>
-    <color name="text">#EDEDED</color>
-    <color name="bodyText">#D9D9D9</color>
-    <color name="muted">#A0A0A0</color>
-    <color name="ink3">#686868</color>
-    <color name="divider">#2E2C2C</color>
-    <color name="bronze">#4D4C4A</color>
-    <color name="codeBg">#1C1C1C</color>
-    <!-- accent = #fab283 (peach), onAccent = canvas -->
-    <color name="gold">#FAB283</color>
-    <color name="gold_primary">#FAB283</color>
-    <color name="onGold">#121212</color>
-    <color name="green">#96E3A6</color>
-    <color name="red">#F0999B</color>
-    <color name="userBg">#282727</color>
-    <color name="userInk">#EDEDED</color>
-    <color name="selection">#313030</color>
+    <!-- Light appearance. Values from the reference theme's published light palette
+         (#f8f8f8 canvas, #ededed weak, #e2e2e2 bubble, #1c4dc2 accent). -->
+    <color name="bg">#F8F8F8</color>
+    <color name="surface">#EDEDED</color>
+    <color name="surface2">#EDEDED</color>
+    <color name="raised">#D8D8D7</color>
+    <color name="text">#171717</color>
+    <color name="bodyText">#262626</color>
+    <color name="muted">#6F6F6F</color>
+    <color name="ink3">#9E9E9E</color>
+    <color name="divider">#DEDDDC</color>
+    <color name="bronze">#C1C0C0</color>
+    <color name="codeBg">#EDEDED</color>
+    <color name="gold">#1C4DC2</color>
+    <color name="gold_primary">#1C4DC2</color>
+    <color name="onGold">#F8F8F8</color>
+    <color name="green">#03823A</color>
+    <color name="red">#AA1D2A</color>
+    <color name="userBg">#E2E2E2</color>
+    <color name="userInk">#171717</color>
+    <color name="selection">#D8D8D7</color>
 </resources>

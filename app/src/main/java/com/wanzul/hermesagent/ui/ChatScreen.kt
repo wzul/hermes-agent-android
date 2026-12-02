@@ -99,12 +99,12 @@ fun ChatScreen(
         if (state.draftTick > 0) runCatching { focus.requestFocus() }
     }
 
-    Column(Modifier.fillMaxSize().background(Ink.canvas)) {
+    Column(Modifier.fillMaxSize().background(ink.canvas)) {
         Box(Modifier.fillMaxWidth().height(2.dp)) {
             if (state.loading) {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxSize(),
-                    color = Ink.accent,
+                    color = ink.accent,
                     trackColor = Color.Transparent
                 )
             }
@@ -145,12 +145,12 @@ fun ChatScreen(
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
-                    color = Ink.negative
+                    color = ink.negative
                 )
             }
         }
 
-        Divider(color = Ink.canvasWeak, thickness = 1.dp)
+        Divider(color = ink.canvasWeak, thickness = 1.dp)
 
         Composer(
             state = state,
@@ -168,13 +168,13 @@ fun ChatScreen(
 private fun EmptyThread(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("hermes", color = Ink.textWeak, fontSize = 15.sp)
+            Text("hermes", color = ink.textWeak, fontSize = 15.sp)
             Spacer(Modifier.height(6.dp))
             Text(
                 "over ssh",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
-                color = Ink.textTertiary
+                color = ink.textTertiary
             )
         }
     }
@@ -194,16 +194,16 @@ private fun Composer(
         state.attachment?.let { name ->
             Row(
                 Modifier.padding(start = 16.dp, top = 8.dp)
-                    .background(Ink.userBubble, RoundedCornerShape(10.dp))
+                    .background(ink.userBubble, RoundedCornerShape(10.dp))
                     .clickable { onClearAttachment() }
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Text("image · $name  ✕", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = Ink.textWeak)
+                Text("image · $name  ✕", fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = ink.textWeak)
             }
         }
 
         Surface(
-            color = Ink.canvasWeak,
+            color = ink.canvasWeak,
             shape = RoundedCornerShape(22.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
@@ -215,7 +215,7 @@ private fun Composer(
                     Modifier.size(36.dp).clickable { onAttach() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Attach image", tint = Ink.textWeak, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Add, contentDescription = "Attach image", tint = ink.textWeak, modifier = Modifier.size(18.dp))
                 }
 
                 Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -223,15 +223,15 @@ private fun Composer(
                         Text(
                             "ask hermes…",
                             fontSize = 15.sp,
-                            color = Ink.textTertiary,
+                            color = ink.textTertiary,
                             modifier = Modifier.padding(horizontal = 4.dp)
                         )
                     }
                     BasicTextField(
                         value = state.draft,
                         onValueChange = onDraftChange,
-                        textStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, color = Ink.text),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Ink.accent),
+                        textStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, color = ink.text),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(ink.accent),
                         maxLines = 6,
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Sentences,
@@ -246,14 +246,14 @@ private fun Composer(
 
                 Box(
                     Modifier.size(36.dp)
-                        .background(Ink.accent, CircleShape)
+                        .background(ink.accent, CircleShape)
                         .clickable { if (state.busy) onStop() else if (state.draft.isNotBlank()) onSend(state.draft) },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         if (state.busy) Icons.Default.Clear else Icons.Default.Send,
                         contentDescription = if (state.busy) "Stop" else "Send",
-                        tint = Ink.onAccent,
+                        tint = ink.onAccent,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -268,10 +268,10 @@ private fun Composer(
                 "●",
                 fontSize = 7.sp,
                 color = when (state.link) {
-                    Link.READY -> Ink.positive
-                    Link.CONNECTING -> Ink.accent
-                    Link.ERROR -> Ink.negative
-                    Link.DISCONNECTED -> Ink.textTertiary
+                    Link.READY -> ink.positive
+                    Link.CONNECTING -> ink.accent
+                    Link.ERROR -> ink.negative
+                    Link.DISCONNECTED -> ink.textTertiary
                 }
             )
             Spacer(Modifier.size(6.dp))
@@ -279,7 +279,7 @@ private fun Composer(
                 state.statusLine.ifBlank { state.model.ifBlank { "hermes" } },
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
-                color = Ink.textTertiary,
+                color = ink.textTertiary,
                 maxLines = 1
             )
         }
@@ -304,7 +304,7 @@ private fun MessageRow(
             fontFamily = FontFamily.Monospace,
             fontSize = 11.sp,
             lineHeight = 16.sp,
-            color = Ink.textTertiary,
+            color = ink.textTertiary,
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
         )
         MsgKind.APPROVAL -> ApprovalBlock(msg)
@@ -332,13 +332,13 @@ private fun UserBubble(
         Box(
             Modifier
                 .widthIn(max = 288.dp)
-                .background(Ink.userBubble, shape)
+                .background(ink.userBubble, shape)
                 .combinedClickable(onClick = onTap, onLongClick = { onLongPress(msg) })
                 .padding(horizontal = 13.dp, vertical = 9.dp)
         ) {
             Column {
                 if (msg.text.isNotBlank()) {
-                    Text(msg.text, fontSize = 15.sp, lineHeight = 21.sp, color = Ink.text)
+                    Text(msg.text, fontSize = 15.sp, lineHeight = 21.sp, color = ink.text)
                 }
                 if (msg.state == 2) {
                     Spacer(Modifier.height(3.dp))
@@ -346,7 +346,7 @@ private fun UserBubble(
                         "not sent — tap to retry",
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
-                        color = Ink.negative
+                        color = ink.negative
                     )
                 } else if (msg.state == 1) {
                     Spacer(Modifier.height(3.dp))
@@ -354,7 +354,7 @@ private fun UserBubble(
                         "waiting for network…",
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
-                        color = Ink.textWeak
+                        color = ink.textWeak
                     )
                 }
             }
@@ -372,7 +372,7 @@ private fun AgentBlock(msg: UiMsg, onLongPress: (UiMsg) -> Unit) {
             fontFamily = FontFamily.Monospace,
             fontSize = 9.sp,
             letterSpacing = 0.8.sp,
-            color = Ink.textTertiary
+            color = ink.textTertiary
         )
         Spacer(Modifier.height(4.dp))
         RichText(
@@ -393,7 +393,7 @@ private fun RichText(text: String, modifier: Modifier = Modifier) {
             if (index % 2 == 1) {
                 val body = part.substringAfter('\n', part).trimEnd()
                 Surface(
-                    color = Ink.codeBand,
+                    color = ink.codeBand,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
                 ) {
@@ -402,16 +402,16 @@ private fun RichText(text: String, modifier: Modifier = Modifier) {
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
-                        color = Ink.bodyText,
+                        color = ink.bodyText,
                         modifier = Modifier.fillMaxWidth().padding(10.dp)
                     )
                 }
             } else if (part.isNotBlank()) {
                 Text(
-                    inlineFormat(part.trim()),
+                    inlineFormat(part.trim(), ink),
                     fontSize = 15.sp,
                     lineHeight = 22.sp,
-                    color = Ink.bodyText
+                    color = ink.bodyText
                 )
             }
         }
@@ -419,14 +419,14 @@ private fun RichText(text: String, modifier: Modifier = Modifier) {
 }
 
 /** **bold** and `inline code` only — anything fancier belongs in a fenced block. */
-private fun inlineFormat(raw: String) = buildAnnotatedString {
+private fun inlineFormat(raw: String, p: Palette) = buildAnnotatedString {
     var i = 0
     while (i < raw.length) {
         when {
             raw.startsWith("**", i) -> {
                 val end = raw.indexOf("**", i + 2)
                 if (end > 0) {
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Ink.text)) {
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = p.text)) {
                         append(raw.substring(i + 2, end))
                     }
                     i = end + 2
@@ -437,7 +437,7 @@ private fun inlineFormat(raw: String) = buildAnnotatedString {
             raw[i] == '`' -> {
                 val end = raw.indexOf('`', i + 1)
                 if (end > 0) {
-                    withStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = Ink.accent)) {
+                    withStyle(SpanStyle(fontFamily = FontFamily.Monospace, color = p.accent)) {
                         append(raw.substring(i + 1, end))
                     }
                     i = end + 1
@@ -467,9 +467,9 @@ private fun ToolRow(msg: UiMsg) {
             fontFamily = FontFamily.Monospace,
             fontSize = 11.sp,
             color = when (msg.state) {
-                1 -> Ink.positive
-                2 -> Ink.negative
-                else -> Ink.accent
+                1 -> ink.positive
+                2 -> ink.negative
+                else -> ink.accent
             }
         )
         Spacer(Modifier.size(8.dp))
@@ -477,7 +477,7 @@ private fun ToolRow(msg: UiMsg) {
             msg.tool.ifBlank { "tool" },
             fontFamily = FontFamily.Monospace,
             fontSize = 11.sp,
-            color = Ink.textWeak
+            color = ink.textWeak
         )
         if (msg.preview.isNotBlank()) {
             Spacer(Modifier.size(8.dp))
@@ -485,7 +485,7 @@ private fun ToolRow(msg: UiMsg) {
                 msg.preview,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
-                color = Ink.textTertiary,
+                color = ink.textTertiary,
                 maxLines = 2,
                 modifier = Modifier.weight(1f)
             )
@@ -499,16 +499,16 @@ private fun RuleRow(label: String) {
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Divider(Modifier.weight(1f), color = Ink.border.copy(alpha = 0.5f), thickness = 1.dp)
+        Divider(Modifier.weight(1f), color = ink.border.copy(alpha = 0.5f), thickness = 1.dp)
         Text(
             label,
             fontFamily = FontFamily.Monospace,
             fontSize = 9.sp,
-            color = Ink.textTertiary,
+            color = ink.textTertiary,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 10.dp)
         )
-        Divider(Modifier.weight(1f), color = Ink.border.copy(alpha = 0.5f), thickness = 1.dp)
+        Divider(Modifier.weight(1f), color = ink.border.copy(alpha = 0.5f), thickness = 1.dp)
     }
 }
 
@@ -517,23 +517,23 @@ private fun ApprovalBlock(msg: UiMsg) {
     Column(
         Modifier.fillMaxWidth()
             .padding(vertical = 8.dp)
-            .border(1.dp, Ink.border, RoundedCornerShape(12.dp))
+            .border(1.dp, ink.border, RoundedCornerShape(12.dp))
             .padding(12.dp)
     ) {
         Text(
             "approval requested",
             fontFamily = FontFamily.Monospace,
             fontSize = 10.sp,
-            color = Ink.accent
+            color = ink.accent
         )
         Spacer(Modifier.height(6.dp))
-        Text(msg.text, fontSize = 14.sp, lineHeight = 20.sp, color = Ink.bodyText)
+        Text(msg.text, fontSize = 14.sp, lineHeight = 20.sp, color = ink.bodyText)
         Spacer(Modifier.height(6.dp))
         Text(
             "ssh turns are non-interactive — approve on the host",
             fontFamily = FontFamily.Monospace,
             fontSize = 10.sp,
-            color = Ink.textTertiary
+            color = ink.textTertiary
         )
     }
 }

@@ -173,10 +173,29 @@ class MainActivity : AppCompatActivity() {
             AgentController.connect { ok, msg -> toast(if (ok) "Connected" else msg) }
         }
 
+        showLastCrashIfAny()
         wireBackNavigation()
         observe()
         if (AgentController.link.value != Link.READY) {
             AgentController.connect { ok, msg -> if (!ok) toast(msg) }
+        }
+    }
+
+    /** A crash recorded on the previous run is shown here, with the frame that broke. */
+    private fun showLastCrashIfAny() {
+        val trace = CrashLog.read(this) ?: return
+        val head = trace.lineSequence()
+            .drop(1)
+            .firstOrNull { it.isNotBlank() && !it.startsWith("thread=") }
+            ?: trace.take(160)
+        update {
+            it.copy(
+                messages = it.messages + UiMsg(
+                    key = Long.MIN_VALUE + 1,
+                    kind = MsgKind.NOTE,
+                    text = "last crash · $head\n(long-press to copy the full trace)"
+                )
+            )
         }
     }
 
@@ -196,8 +215,11 @@ class MainActivity : AppCompatActivity() {
                     "Copy" -> {
                         val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE)
                             as android.content.ClipboardManager
+                        val body = CrashLog.read(this)
+                            ?.takeIf { msg.kind == MsgKind.NOTE && msg.key == Long.MIN_VALUE + 1 }
+                            ?: msg.text
                         cm.setPrimaryClip(
-                            android.content.ClipData.newPlainText("Hermes", msg.text)
+                            android.content.ClipData.newPlainText("Hermes", body)
                         )
                         toast("Copied")
                     }

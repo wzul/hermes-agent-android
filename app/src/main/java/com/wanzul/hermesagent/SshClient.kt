@@ -136,7 +136,7 @@ object SshClient {
                 Prefs.setHostPin(cfg.host, cfg.port, fingerprint)
             }
             Outcome(true, "SSH connected as ${cfg.user}@${cfg.host}")
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             disconnect()
             val msg = e.message ?: e.javaClass.simpleName
             if (msg.contains("HostKey", ignoreCase = true) || msg.contains("changed", ignoreCase = true)) {

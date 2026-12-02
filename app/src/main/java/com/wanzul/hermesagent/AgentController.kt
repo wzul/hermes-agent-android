@@ -1,5 +1,6 @@
 package com.wanzul.hermesagent
 
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,7 +26,13 @@ import org.json.JSONObject
  */
 object AgentController {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, e ->
+            // A background failure must surface as a message, never as a process crash.
+            _detail.value = "background failure: ${e.javaClass.simpleName}: ${e.message}"
+            _link.value = Link.ERROR
+        }
+    )
     private val lock = Any()
 
     private val _messages = MutableStateFlow<List<UiMsg>>(emptyList())
@@ -150,7 +157,11 @@ object AgentController {
         _link.value = Link.CONNECTING
         _detail.value = "ssh ${cfg.user}@${cfg.host}:${cfg.port}…"
         scope.launch {
-            val outcome = SshClient.connect(cfg)
+            val outcome = try {
+                SshClient.connect(cfg)
+            } catch (t: Throwable) {
+                SshClient.Outcome(false, "connect failed: ${t.javaClass.simpleName}: ${t.message}")
+            }
             if (!outcome.ok) {
                 _link.value = Link.ERROR
                 _detail.value = outcome.message
