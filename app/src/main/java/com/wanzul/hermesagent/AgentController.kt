@@ -48,7 +48,15 @@ object AgentController {
     val detail: StateFlow<String> = _detail
 
     private val _busy = MutableStateFlow(false)
+    private val _activity = MutableStateFlow("")
+    private val _busySince = MutableStateFlow(0L)
     val busy: StateFlow<Boolean> = _busy
+
+    /** What the running turn is doing: thinking, tool · <name>, writing. */
+    val activity: StateFlow<String> = _activity
+
+    /** Start of the running turn, so the surface can count elapsed seconds. */
+    val busySince: StateFlow<Long> = _busySince
 
     private val _model = MutableStateFlow("")
     val model: StateFlow<String> = _model
