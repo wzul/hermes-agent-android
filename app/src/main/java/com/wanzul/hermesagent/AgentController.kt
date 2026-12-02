@@ -150,6 +150,8 @@ object AgentController {
     private var nextKey = 1L
     private var assistantKey: Long? = null
     private val runningTools = LinkedHashMap<String, Long>()
+    /** Start time per running tool, so a finished row can show how long it took. */
+    private val toolStarted = LinkedHashMap<String, Long>()
     private val stderrTail = ArrayDeque<String>()
 
     // ---------------------------------------------------------------- connect
