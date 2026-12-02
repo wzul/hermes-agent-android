@@ -93,6 +93,56 @@ class ScreenshotTest {
         render(activity.window.decorView, "main")
     }
 
+
+    /** Same thread content, rendered in whichever appearance the qualifiers select. */
+    private fun renderChat(name: String) {
+        val activity = org.robolectric.Robolectric
+            .buildActivity(androidx.activity.ComponentActivity::class.java)
+            .setup()
+            .get()
+        val view = androidx.compose.ui.platform.ComposeView(activity)
+        view.setContent {
+            com.wanzul.hermesagent.ui.HermesTheme {
+                com.wanzul.hermesagent.ui.ChatScreen(
+                    state = com.wanzul.hermesagent.ui.ChatUiState(
+                        messages = listOf(
+                            UiMsg(1, MsgKind.USER, text = "Check whether the staging deploy finished, then summarise the failing test."),
+                            UiMsg(2, MsgKind.RULE, text = "model · deepseek-v4.1-flash"),
+                            UiMsg(9, MsgKind.TOOL, tool = "terminal", preview = "ssh ops@staging 'systemctl status hermes'", state = 1),
+                            UiMsg(3, MsgKind.TOOL, tool = "read_file", preview = "tests/test_checkout.py", state = 0),
+                            UiMsg(4, MsgKind.AGENT, text = "Staging is up. One test fails:\n\n**test_checkout_total** — expects `120.00`, got `119.99`.\n\n- rounding happens before the discount\n- fix: round once, after tax\n\n```\ntotal = round(subtotal * (1 - discount) * (1 + tax), 2)\n```"),
+                            UiMsg(5, MsgKind.NOTE, text = "tokens 12.4k · 18.2s · local-c84d1c54"),
+                            UiMsg(6, MsgKind.USER, text = "Then deploy it to staging", state = 2)
+                        ),
+                        busy = false,
+                        link = Link.READY,
+                        statusLine = "deepseek-v4.1-flash",
+                        draft = "and rerun the suite after"
+                    ),
+                    onSend = { }, onStop = { }, onAttach = { }, onClearAttachment = { },
+                    onSettings = { }, onLongPress = { }, onDraftChange = { }
+                )
+            }
+        }
+        activity.setContentView(view)
+        shadowOf(Looper.getMainLooper()).idle()
+        val w = 411 * 2
+        val h = 891 * 2
+        activity.window.decorView.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+        )
+        activity.window.decorView.layout(0, 0, w, h)
+        repeat(6) { shadowOf(Looper.getMainLooper()).idle() }
+        render(activity.window.decorView, name)
+    }
+
+    @Test
+    fun chatDark() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+night")
+        renderChat("main-dark")
+    }
+
     @Test
     fun sidebarScreen() {
         val app = ApplicationProvider.getApplicationContext<App>()
