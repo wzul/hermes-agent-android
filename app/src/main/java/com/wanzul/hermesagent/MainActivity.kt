@@ -170,14 +170,18 @@ class MainActivity : AppCompatActivity() {
         b.btnSettings.setOnClickListener { openSetup() }
         b.btnReconnect.setOnClickListener {
             b.drawer.closeDrawer(GravityCompat.START)
-            AgentController.connect { ok, msg -> toast(if (ok) "Connected" else msg) }
+            runCatching {
+                AgentController.connect { ok, msg -> toast(if (ok) "Connected" else msg) }
+            }.onFailure { toast("reconnect failed: ${it.javaClass.simpleName}: ${it.message}") }
         }
 
         showLastCrashIfAny()
         wireBackNavigation()
         observe()
         if (AgentController.link.value != Link.READY) {
-            AgentController.connect { ok, msg -> if (!ok) toast(msg) }
+            runCatching {
+                AgentController.connect { ok, msg -> if (!ok) toast(msg) }
+            }.onFailure { toast("connect failed: ${it.javaClass.simpleName}: ${it.message}") }
         }
     }
 

@@ -147,7 +147,14 @@ object AgentController {
     // ---------------------------------------------------------------- connect
 
     fun connect(onResult: ((Boolean, String) -> Unit)? = null) {
-        val cfg = Prefs.config
+        // Reading the saved profile touches the keystore; a failure there must be a message,
+        // not an exception on the thread that tapped the button.
+        val cfg = runCatching { Prefs.config }.getOrElse {
+            _link.value = Link.ERROR
+            _detail.value = "could not read the saved profile: ${it.javaClass.simpleName}: ${it.message}"
+            onResult?.invoke(false, _detail.value)
+            return
+        }
         if (cfg.host.isBlank()) {
             _link.value = Link.ERROR
             _detail.value = "No profile configured"
