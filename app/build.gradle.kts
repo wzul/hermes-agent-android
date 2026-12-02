@@ -22,8 +22,8 @@ android {
         applicationId = "com.wanzul.hermesagent"
         minSdk = 37
         targetSdk = 37
-        versionCode = 28
-        versionName = "0.24.0"
+        versionCode = 29
+        versionName = "0.25.0"
     }
 
     signingConfigs {
@@ -44,7 +44,10 @@ android {
         }
         release {
             signingConfig = signingConfigs.findByName(if (stableKeystore != null) "stable" else "debug")
-            isMinifyEnabled = false
+            // Compose ships a lot of unused runtime; R8 plus resource shrinking is
+            // what brings the APK back near the size of the Views build.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -86,9 +89,6 @@ dependencies {
     // JSch's POM declares no dependencies: EdDSA (ssh-ed25519) needs Bouncy Castle
     // on the classpath, which Android does not ship under org.bouncycastle.
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
-    // Markwon is archived upstream; 4.6.2 is the last published version.
-    implementation("io.noties.markwon:core:4.6.2")
-
     // Compose chat surface (clean-room rewrite of the reference app's look).
     implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.compose.ui:ui")
