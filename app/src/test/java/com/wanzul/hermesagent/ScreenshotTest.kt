@@ -64,7 +64,9 @@ class ScreenshotTest {
                             UiMsg(5, MsgKind.NOTE, text = "tokens 12.4k · 18.2s · local-c84d1c54"),
                             UiMsg(6, MsgKind.USER, text = "Then deploy it to staging", state = 2)
                         ),
-                        busy = false,
+                        busy = true,
+                        activity = "tool · terminal",
+                        busySince = System.currentTimeMillis() - 12_000,
                         link = Link.READY,
                         statusLine = "deepseek-v4.1-flash",
                         draft = "and rerun the suite after",
@@ -114,7 +116,9 @@ class ScreenshotTest {
                             UiMsg(5, MsgKind.NOTE, text = "tokens 12.4k · 18.2s · local-c84d1c54"),
                             UiMsg(6, MsgKind.USER, text = "Then deploy it to staging", state = 2)
                         ),
-                        busy = false,
+                        busy = true,
+                        activity = "tool · terminal",
+                        busySince = System.currentTimeMillis() - 12_000,
                         link = Link.READY,
                         statusLine = "deepseek-v4.1-flash",
                         draft = "and rerun the suite after"
