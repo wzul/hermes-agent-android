@@ -6,10 +6,8 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Installed first: everything after this point is covered by the crash log.
         CrashLog.install(this)
-    }
-    override fun onCreate() {
-        super.onCreate()
         Prefs.init(this)
         AgentController.init(this)
     }
